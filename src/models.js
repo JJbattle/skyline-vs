@@ -131,6 +131,10 @@ for(let s of [-1,1]){
  const arm=group(torso,1.51*s,1.56,0),elbow=group(arm,0,-1.18,0)
  arms.push(arm);elbows.push(elbow)
  f=part(arm);n=part(elbow)
+ // Recessed rear shoulder vents, visible from the chase camera.
+ f(.23*s,.21,-.74,.81,.42,.16,I,-s*.27)
+ for(let slot=-1;slot<=1;slot++)
+  f((.23+slot*.22)*s,.21-slot*.06,-.835,.105,.28,.06,L,s*(id?.32:-.48))
  f(0,-.48,0,.55,1.42,.6,D)
  f(.09*s,-.76,0,.61,.58,.74,B)
  f(.22*s,.02,0,1.08,.86,1.21,H,-s*.1,.08,1.18)
@@ -221,7 +225,12 @@ for(const [joint,{v,c}] of geo){
 geo.clear()
 const shadow=ring(S,0,.07,0,2,2,I);shadow.material.transparent=true;shadow.material.opacity=.29
 const tip=group(blades[0],0,0,3.91),muzzle=group(elbows[0],0,-1.69,.17)
+const joints=[torso,head,...arms,...elbows]
+const previous=joints.map(j=>j.quaternion.clone())
+let lastKind=''
 function pose({time=0,dt=0,menu=false,selected=false,move=0,strafe=0,air=false,guard=false,boost=false,mode=0,fire=0,hit=0,down=0,kind='',phase=0,special=0,side=1}={}){
+ if(kind!==lastKind&&kind)joints.forEach((j,i)=>previous[i].copy(j.quaternion))
+ lastKind=kind
  const sin=Math.sin,PI=Math.PI,flap=sin(time*2.25),run=Math.min(1,Math.hypot(move,strafe)),stride=sin(time*12)*run
  const cut=kind==='cut',back=kind==='back',finish=kind==='finish',thrust=kind==='thrust',
        rise=kind==='rise',spin=kind==='spin',dive=kind==='dive',burst=kind==='burst'
@@ -290,6 +299,11 @@ function pose({time=0,dt=0,menu=false,selected=false,move=0,strafe=0,air=false,g
     pod.rotation.set(-.19+out*1.79,s*out*-.2,s*(-1.52+angle)*(1-out))
    }
   }
+ }
+ // Blend from the last rendered pose, reaching full motion before contact.
+ if(kind&&phase<.28){
+  const weight=1-T.MathUtils.smoothstep(phase,0,.28)
+  joints.forEach((j,i)=>j.quaternion.slerp(previous[i],weight))
  }
  shadow.position.set(base.position.x,.07,base.position.z)
  shadow.scale.setScalar(Math.max(.36,1-base.position.y*.027))

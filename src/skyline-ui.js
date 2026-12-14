@@ -50,7 +50,7 @@ function manual(){
  ['双点方向','快速垫步，可短暂闪避'],
  ['后 → 前 / G','0.34 秒内从后转前，消耗 12 推进短暂防御'],
  ['J / 射击','按住连续射击'],
- ['K / 格斗','连按三次，第三击击飞'],
+ ['K / 格斗','连按三次，第二击按后可挑空'],
  ['前 / 后 + 格斗','突刺 / 挑空，接格斗可追击'],
  ['左或右 + 格斗','侧移回旋斩'],
  ['U / J + K','副射 · 赤焰扇射，星环交叉射'],
@@ -80,7 +80,11 @@ function drawHud(){
  txt('reload',cds.map(x=>x.join(' ')).join('　'))
  if(mobile){['u','i','l'].forEach((k,i)=>{let btn=touch.querySelector('[data-k='+k+']');let str=cds[i][1]==='●'?cds[i][0]:cds[i][1];if(btn.textContent!==str)btn.textContent=str})}
  txt('callout',time>98.25?(training?'自由训练':'开战'):P.stun&&P.down?'击倒':'')
- let score=E.chainTime>0?`<b>${E.hits}</b> HIT<small>${E.sum} 伤害　${E.lastHit}</small>`:''
+ const follow=P.next>0&&!E.down&&!E.inv&&E.hp>0
+ $('lock').classList.toggle('follow',follow)
+ touch.querySelector('[data-k=k]').classList.toggle('follow',follow)
+ const cue=follow?(P.chain===1?'再按格斗 · 后推挑空':'再按格斗 · 击飞'):''
+ let score=E.chainTime>0?`<b>${E.hits}</b> HIT<small>${E.sum} 伤害　${E.lastHit}</small>${cue?`<em>${cue}</em>`:''}`:''
  if(score!==lastCombo){$('feedback').innerHTML=lastCombo=score}
  $('impact').style.opacity=Math.min(.6,P.hit*3)
 }

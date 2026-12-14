@@ -89,7 +89,11 @@ function damage(b,t,base,label,kind=''){
   t.push.copy(t.p).sub(b.p);t.push.y=0;t.push.normalize().multiplyScalar(strong?32:kind==='thrust'?14:5)
   t.vy=kind==='rise'?17:kind==='dive'?-17:strong?9:Math.max(t.vy,1)
   if(strong){t.down=.83;t.inv=1.13;t.chainTime=1.12}
-  freeze=strong?.094:.056;shake=strong?.33:.15
+  freeze=strong?.094:kind==='back'?.064:.056;shake=strong?.33:.15
+  if(strong){
+   beep(94,32,.31,'sine',.24)
+   wave(center(t),b.id?cyan:gold,5.4)
+  }
   wave(center(t),0xffffd9,strong?4:2.7)
  }else{
   if(!t.attack&&!t.stun)t.stun=.054
@@ -131,7 +135,7 @@ function ranged(b,t,sub){
 function beginMelee(b,cmd,dist){
  let {x,z,k}=cmd
  let chain=b.next>0&&b.chain&&k==='k'?b.chain+1:1
- let kind=k==='i'?(b.id?'burst':'dive'):chain===2?'back':chain===3?'finish':
+ let kind=k==='i'?(b.id?'burst':'dive'):chain===2?(z<-.42?'rise':'back'):chain===3?'finish':
    Math.abs(x)>.4&&Math.abs(x)>Math.abs(z)?'spin':z>.42?'thrust':z<-.42?'rise':'cut'
  let [name,duration,base,range]=attacks[kind]
  if(k==='i')b.ultra=3.7
@@ -157,7 +161,9 @@ function aiInput(b,t,dt,d){
  let cmd=null
  if(!b.think){b.think=.42+Math.random()*.63;b.side=Math.random()<.5?1:-1;b.plan=Math.random();b.jump=(t.p.y>5||Math.random()<.19)?.48:0}
  let x=b.side*(b.plan<.22?.15:.79),z=d>(b.id?22:12)?1:d<(b.id?16:9)?-.87:0
- if(b.attack?.landed&&b.chain<3&&b.attack.phase>.6&&Math.random()<dt*9)cmd={k:'k',x:0,z:0}
+ // Circle outside wake-up protection and save cooldowns for the next exchange.
+ if(t.down||t.inv>.15)return {x:b.side*.72,z:d<(b.id?20:10)?-.8:d>(b.id?25:14)?.65:0}
+ if(b.next&&b.attack?.landed&&b.chain<3&&b.attack.phase>.6&&Math.random()<dt*9)cmd={k:'k',x:0,z:b.chain===1&&b.plan>.58?-1:0}
  else if(!b.attack&&!b.delay){
   if(!b.guardCD&&t.attack&&d<11&&Math.random()<dt*.84)cmd={k:'guard'}
   else if(!b.special&&((b.id&&matchAge>2.8&&d<43)||(!b.id&&(b.mode?d<14:d>26))))cmd={k:'l'}
@@ -227,7 +233,7 @@ function run(b,t,dt){
    a.swung=true; crescent(b,t,kind)
    if(a.tracking&&Math.hypot(t.p.x-b.p.x,t.p.z-b.p.z)<6.95&&Math.abs(t.p.y-b.p.y)<4.9){
     a.landed=damage(b,t,a.base*(b.id?.88:b.mode?.77:1),attacks[kind][0],kind)
-    if(a.landed&&b.chain<3&&kind!=='burst'&&kind!=='dive')b.next=.55
+    if(a.landed&&!t.down&&b.chain<3&&kind!=='burst'&&kind!=='dive')b.next=.55
     if(a.landed&&kind==='rise')b.vy=10
    }else note(b,'挥空 · 靠近对手',.45)
   }

@@ -35,6 +35,10 @@ body.mobile #keys{display:none}body.mobile #meters{bottom:max(2.5vh,env(safe-are
 @media(max-height:550px),(max-width:650px){.health{gap:6px}.life{padding:4px 8px 6px}.life .row{gap:4px}.life .code{font-size:10px}#pause{min-width:48px;padding:4px 5px;gap:3px}#pause svg{width:10px}.track{height:6px;margin-top:1px}#feedback{top:18%}#keys span{padding:2px 6px;font-size:11px}#lock small{font-size:10px}#meters{font-size:11px;padding:5px 9px}.minor{font-size:11px}}
 @media(max-aspect-ratio:1/1){#touch{--pad:clamp(42px,13vw,68px);--floor:max(3vh,env(safe-area-inset-bottom))}body.mobile #meters{bottom:calc(max(3vh,env(safe-area-inset-bottom)) + clamp(142px,46vw,240px));width:52vw}#feedback{top:14%}#keys{display:none}.life .code{display:none}#lock small{font-size:11px}}
 @media(max-width:610px) and (orientation:landscape){#touch{--pad:42px}body.mobile #meters{width:130px;left:47%;bottom:6px}.minor{font-size:10px}#move{display:none}}
+#feedback em{display:block;width:max-content;margin-top:5px;background:#102139ed;border-left:3px solid var(--c);padding:4px 7px;color:var(--c);font:800 clamp(11px,1vw,16px) system-ui}
+#lock.follow{color:var(--c)}
+#buttons [data-k=k].follow{box-shadow:0 0 0 3px var(--c),0 0 16px #60f8edaa;background:#086366}
+@media(prefers-reduced-motion:no-preference){#feedback b{display:inline-block;animation:hitPop .16s ease-out}@keyframes hitPop{from{transform:scale(1.35)}}}
 </style></head>
 <body><main id=ui><div class=shade>机体整备中…</div></main>
 <div id=touch><div id=stick><div id=nub></div></div><div id=buttons>
