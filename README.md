@@ -4,7 +4,7 @@
 
 ## 打开游戏
 
-[下载 v0.2.0 离线包](https://github.com/JJbattle/skyline-vs/releases/download/v0.2.0/skyline.zip) · [仓库内离线包](skyline.zip)
+[下载 v0.2.0 离线包](https://github.com/JJbattle/skyline-vs/raw/refs/tags/v0.2.0/skyline.zip) · [仓库内离线包](skyline.zip)
 
 解压后在支持 WebGL 的新版浏览器中打开「晴空交锋.html」，也可直接打开仓库根目录的 index.html。
 
