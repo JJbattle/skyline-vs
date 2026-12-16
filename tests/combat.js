@@ -12,7 +12,7 @@
  soundOn=false
  test('green start / locked controls',()=>{
   start(false);press('j');release('j')
-  check(state==='ready'&&countdown===3&&!events.length&&!redLock(P,E)&&!redLock(E,P),'premature input')
+  check(state==='ready'&&countdown===3&&!P.pending.length&&!redLock(P,E)&&!redLock(E,P),'premature input')
   check(time===99&&$('callout').textContent==='3','clock')
   pause();pause();check(state==='ready','resume skipped countdown')
  })
@@ -36,7 +36,8 @@
   tick(20)
   check(E.sum===168&&E.down>0&&P.cancels===2,'BR chain '+E.sum)
   check(P.pools.br.n===7,'BR count')
-  tick(220);check(P.pools.br.n===8&&!E.inv&&E.hp===600,'reload or recovery')
+  tick(220);check(P.pools.br.n===8&&E.inv>0&&E.hp===600,'reload or protected wake')
+  tick(15);check(!E.inv&&phaseOf(E)==='free','protection expired')
  })
  test('neutral chain and directional branch',()=>{
   fresh(1)
@@ -113,8 +114,8 @@
   fresh();hold(80,'j');const h=holds.get(80)
   h.start-=2100;enterZone(h,'k',100);enterZone(h,'k',200);enterZone(h,'',210);enterZone(h,'k',300)
   h.candidate='k';finishHold(80)
-  check(events.map(e=>e.k).join()==='k,k,c','held order')
-  events=[];hold(81,'k');finishHold(81,true);check(!events.length,'cancel fired')
+  check(P.pending.map(e=>e.k).join()==='k,k,c','held order')
+  P.pending.length=0;hold(81,'k');finishHold(81,true);check(!P.pending.length,'cancel fired')
  })
  test('sword routes and heavy follow-up',()=>{
   fresh();changeForm(P,'sword')
@@ -133,6 +134,250 @@
   fresh(1);key('h');tick(49)
   check(E.capture>0&&P.pools.assist.n===4,'capture')
   tick(54);check(E.p.y>0&&E.push.length()>0,'release')
+ })
+ const until=(fn,max=300)=>{
+  for(let i=0;i<max&&!fn();i++)tick()
+  check(fn(),'timeout '+fn+' / '+[combatTime,phaseOf(P),phaseOf(E)])
+ }
+ const commands=b=>b.history.filter(h=>h.type==='command')
+ test('approach, windup, hit window, backswing, recovery, free',()=>{
+  fresh();E.p.z=-32
+  const phases=new Set()
+  key('k')
+  for(let i=0;i<50;i++){phases.add(phaseOf(P));tick()}
+  check([...phases].join()==='approach,windup,active,backswing,recovery,free','phase order '+[...phases])
+  check(E.hp===600&&Math.abs(P.p.z+11)<.001,'reach cap')
+ })
+ test('spam buffers one continuation per hit, no windup restart or replay',()=>{
+  fresh(1);key('k')
+  for(let n=1;n<=4;n++){
+   const a=P.attack
+   check(a.key==='n'+n&&a.stage===n,'stage '+n)
+   for(let i=0;i<4;i++){key('k');tick(2);check(P.attack===a,'restarted')}
+   until(()=>E.hits===n)
+   check(freeze>0&&a.fired===1&&a.age<.22,'hit stop or age')
+   const age=a.age;tick(2);check(a.age===age,'hit stop moved')
+   until(()=>P.attack!==a)
+  }
+  const branches=commands(P).filter(h=>h.result==='branch')
+  check(branches.length===3&&branches.every((h,i)=>h.from==='n'+(i+1)&&h.toStage===i+2&&h.resolvedAt>h.at),'history')
+  tick(30);check(E.sum===176&&!P.attack&&!P.pending.length,'extra N1')
+ })
+ test('direction override, late natural input and input expiration',()=>{
+  fresh(1);key('k');key('k');key('k',0,1);until(()=>P.attack?.key==='forward')
+  check(commands(P)[1].result==='replaced'&&commands(P)[2].z===1,'direction buffer')
+  fresh(1);key('j');tick(30);key('k')
+  check(P.cast?.key==='br'&&!P.attack,'early natural')
+  until(()=>!!P.attack)
+  check(P.attack.route==='natural'&&P.attack.scale===1,'late action')
+  fresh();changeForm(P,'blast');key('v');key('c');tick(65)
+  check(P.cast?.key==='stream'&&commands(P).at(-1).result==='expired','expired CS fired')
+ })
+ test('whiff, interruption and blocked follow-ups cannot leak',()=>{
+  fresh();E.p.z=-35;key('k');key('k');tick(55)
+  check(!P.attack&&!P.link&&commands(P).at(-1).result==='miss'&&P.serial===1,'whiff retry')
+  fresh();key('k');key('k')
+  damage(E,P,[32,10,1],'dummy');key('k');tick(60)
+  check(!P.attack&&!P.link&&P.hp===568&&!P.pending.length&&E.hp===600,'stale attack')
+  check(commands(P).slice(1).map(c=>c.result).join()==='interrupted,locked','interrupt record')
+  fresh();E.guard=.42;key('k');key('k');tick(25)
+  check(E.hp===600&&!P.attack&&phaseOf(P)==='recoil','guard opened edge')
+ })
+ test('only declared shot cancels, emitted shots and separate scaling',()=>{
+  fresh();key('j');key('u')
+  check(P.cast.key==='br'&&P.pools.br.n===10,'cancel before muzzle')
+  until(()=>P.cast?.key==='reflect')
+  check(P.cast.route==='cancel'&&P.cast.scale===.85&&P.pools.br.n===9,'shot edge')
+  tick(62)
+  check(E.sum===Math.round(80+50*.85*(.7+.55)),'cancel correction '+E.sum)
+  fresh();E.p.z=-40;key('j');tick(13);key('l')
+  check(E.hp===600&&P.cast?.key==='split','missed shot cancel')
+  fresh();key('j');tick(33);key('u');tick(50)
+  check(P.pools.br.n===9&&commands(P).at(-1).result==='closed','expired edge')
+  fresh(1);key('j');key('j');key('i');tick(60)
+  check(P.serial===1&&E.hits===1&&P.pools.br.n===9,'illegal restart or cancel')
+  fresh();P.pools.br.n=1;key('j');key('l');tick(45)
+  check(P.serial===1&&P.pools.br.n===0&&P.epoch===0,'unpaid split')
+ })
+ test('BOOST budgets, pre-fire ND, STEP, normal and special melee',()=>{
+  fresh(1);P.energy=13;P.lockBP=1
+  key('shift');key('step',1);key('i')
+  check(P.energy===13&&!P.attack&&!P.dash&&!P.step,'unpaid action')
+  P.lockBP=0;key('k');tick(32);check(P.energy===13&&P.attack,'melee regenerated')
+  tick(40);check(P.energy>13,'no recharge')
+  fresh(1);P.energy=15;key('i');check(P.energy===0&&P.attack.key==='cross','special cost')
+  fresh();key('j');key('shift',1)
+  check(P.cast&&!P.dash,'ND before window')
+  until(()=>!!P.dash);check(!P.cast&&P.energy===76&&P.pools.br.n===10&&!shots.length,'ND charge')
+  fresh();key('k');tick(8);key('step',1)
+  check(P.energy===86&&P.step&&P.epoch===1&&!P.attack,'step cancel')
+  fresh();key('j');tick(12);key('shift',-1);key('u')
+  until(()=>P.cast?.key==='reflect')
+  check(P.cast.scale===1&&P.cast.route==='natural','ND inherited modifier')
+ })
+ test('air movement, landing lockout and empty landing',()=>{
+  for(const initial of [100,4]){
+   fresh();P.energy=initial;press('space');tick(20);release('space')
+   check(P.airborne&&P.energy<initial,'jump')
+   until(()=>phaseOf(P)==='landing')
+   const atLand=P.energy
+   check(P.landing===(atLand?rules.motion.land:rules.motion.emptyLand),'landing lag')
+   key('k');tick(6)
+   check(!P.attack&&P.energy===atLand,'landing interrupted')
+   until(()=>!P.landing)
+   if(initial===4)check(!P.attack&&commands(P).at(-1).result==='expired','empty penalty')
+   else check(!!P.attack,'buffered landing')
+  }
+ })
+ test('launch tech, ordinary early rise, forced knockdown, wake and protection',()=>{
+  fresh();damage(E,P,[30,10,1,'launch'],'test');key('recover')
+  check(P.reaction==='launch'&&P.energy===100,'immediate tech')
+  tick(19);key('recover',1)
+  check(P.inv&&P.energy===88&&!P.reaction&&!P.downValue,'air tech')
+  fresh();damage(E,P,[30,10,1,'slam'],'test')
+  until(()=>P.reaction==='prone');tick(20);key('recover')
+  check(!P.forced&&P.reaction==='rising','normal early rise')
+  fresh()
+  for(let n=0;n<3;n++)damage(E,P,[80,30,2],'test')
+  check(P.forced&&phaseOf(P)==='forcedDown'&&P.sum===168,'threshold')
+  check(!damage(E,P,[30,20,1],'extra')&&P.hits===3,'forced extra hit')
+  until(()=>P.reaction==='prone');tick(22);key('recover')
+  check(P.reaction==='prone','forced early rise')
+  until(()=>P.reaction==='rising');key('j')
+  check(!damage(E,P,[30,20,1],'test')&&!P.cast,'rising action')
+  until(()=>phaseOf(P)==='protected')
+  check(!P.down&&!P.downValue&&P.scale===1,'combo reset')
+  key('shift',1);tick(25)
+  check(P.inv&&!damage(E,P,[10,5,1],'test'),'movement lost invulnerability')
+  P.pools.br.n=0;key('j');check(P.inv&&!P.cast,'failed input lost protection')
+  key('k');check(!P.inv&&P.attack&&damage(E,P,[10,5,1],'test')&&P.sum===10,'attack did not break protection')
+ })
+ test('protected bodies and projectiles pass through, timeout restores hits',()=>{
+  fresh();P.inv=.4;P.p.copy(E.p);tick()
+  check(P.p.distanceTo(E.p)<.01,'body push')
+  P.p.z=5;submit(E,'j');tick(30)
+  check(P.hp===600&&shots.length===1&&shots[0].o.position.z>5,'absorbed shot')
+  tick(14);check(!P.inv&&damage(E,P,[10,10,1],'test'),'timeout')
+ })
+ test('clash drain, simultaneous depletion, insufficient escape, charged counter',()=>{
+  const meet=()=>{
+   fresh();queue('k');submit(E,'k');tick(21)
+   check(clash&&phaseOf(E)==='clash','shared AI entry')
+  }
+  meet();P.energy=E.energy=.1;tick()
+  check(!clash&&bots.every(b=>b.reaction==='recoil'&&b.hp===600),'tie')
+  meet();P.energy=17;key('shift');check(clash&&P.energy<17,'free escape')
+  meet();const before=P.energy;key('c')
+  check(!clash&&P.form==='core'&&P.racks[0].state==='parked'&&P.energy<before-30&&E.hp===495,'counter')
+  key('u');tick(45);check(P.form==='force','counter rack lost')
+ })
+ test('forced merge outranks forced down but cannot revive a KO',()=>{
+  for(const lethal of [false,true]){
+   fresh();key('c');tick(55);key('l');tick(95)
+   damage(E,P,[lethal?600:30,20,5],'test');tick(15)
+   if(lethal)check(!P.hp&&P.form==='core','KO overridden')
+   else{
+    check(!P.down&&!P.reaction&&!P.inv&&P.form==='blast'&&P.downValue===5,'forced reset')
+    key('j');check(P.cast?.key==='heavy','not immediately free')
+   }
+  }
+ })
+ test('AI and player obey the same hit, attack and meter gates',()=>{
+  fresh();submit(E,'k');tick();submit(E,'i');submit(E,'k');tick(28)
+  check(E.attack?.key==='n2'&&commands(E)[1].result==='no-edge','AI bypassed edge')
+  E.energy=2;E.lockBP=1;submit(E,'shift');tick(10)
+  check(!E.dash&&commands(E).at(-1).result==='resource','AI free cancel')
+  damage(P,E,[30,12,1],'dummy');submit(E,'j');tick(40)
+  check(!E.cast&&E.pools.br.n===10,'AI during stun')
+ })
+ test('queued CS follows a cross input and respects natural recovery',()=>{
+  fresh(1);hold(77,'j');const h=holds.get(77);h.start-=1600
+  h.candidate='k';finishHold(77);tick()
+  check(P.attack?.key==='n1'&&P.pending[0]?.k==='c'&&!P.cast,'cross lost')
+  until(()=>P.cast?.key==='link')
+  check(P.cast.route==='natural'&&P.pools.br.n===10&&E.hits===1,'charge cancelled early')
+ })
+ test('seven live Orbit routes with ND, partial multi-hit and CS',()=>{
+  const routes=[
+   ['j>j',136],['j>j>j',168],['j>c',171],['j>j>c',188],
+   ['j>kkk',156],['kkk>c',201],['side front>i>c',206]
+  ]
+  for(const [route,want] of routes){
+   fresh(1)
+   for(const section of route.split('>')){
+    if(P.attack||P.cast){
+     key('shift');until(()=>P.dash);until(()=>!P.dash)
+    }
+    for(const input of section.includes(' ')?section.split(' '):section){
+     const hits=E.hits
+     if(input==='side')key('k',1)
+     else if(input==='front')key('k',0,1)
+     else key(input)
+     if(input==='j')until(()=>P.cast?.fired)
+     else until(()=>E.hits>=hits+(['front','i'].includes(input)?2:1))
+    }
+   }
+   tick(50)
+   check(E.sum===want&&P.cancels===route.split('>').length-1,route+' '+E.sum)
+  }
+ })
+ test('STEP cuts melee and muzzle tracking while ND keeps tracking',()=>{
+  for(const k of ['step','shift']){
+   fresh();key('k');tick(4);const dir=P.attack.dir.clone()
+   submit(E,k,{x:1});tick(10)
+   check(P.attack.dir.equals(dir)===(k==='step'),'melee tracking '+k)
+   fresh();key('j');tick(2);submit(E,k,{x:1});tick(9)
+   check((shots[0].epoch===E.epoch)===(k==='shift'),'muzzle tracking '+k)
+  }
+ })
+ test('charge symmetry, hold-to-deploy, ammo indicators and dedicated energy',()=>{
+  fresh();changeForm(P,'blast');hold(70,'k')
+  const h=holds.get(70);h.start-=2100;h.candidate='l';finishHold(70)
+  tick();check(P.cast?.key==='lance'&&P.pending[0]?.k==='v','melee charge cross')
+  until(()=>P.cast?.key==='stream')
+  fresh(1);hold(71,'j')
+  const j=holds.get(71);j.candidate='u';enterZone(j,'u',performance.now());tick()
+  tick(21);j.repeat=0;tick();finishHold(71,true);tick(20);drawHud()
+  check(P.drones.filter(d=>d.mode==='standby').length===2&&P.pools.pod.n===8,'pod hold')
+  check($('ammo-u').textContent==='8/10'&&Number($('fill-u').getAttribute('y'))<170&&
+        Number($('fill-l').getAttribute('y'))>295&&$('fill-o').getAttribute('y')==='171','arc progress')
+  updateResources(P,50);key('l');key('i')
+  check(P.energy===P.maxBP-15,'SEED discounted special')
+ })
+ test('stagger scaling floor and reset after independent hit',()=>{
+  fresh()
+  damage(E,P,[60,95,.2],'test')
+  damage(E,P,[80,10,.3],'test')
+  check(P.hp===532&&P.scale===rules.minScale&&P.downValue===.5&&P.reaction==='stagger','minimum')
+  tick(126);damage(E,P,[80,10,.3],'test')
+  check(P.sum===80&&P.hp===452&&P.hits===1&&P.downValue===.3,'late hit')
+ })
+ test('Sword multi-hit timing and full beam totals under the common damage rules',()=>{
+  fresh();changeForm(P,'sword')
+  key('k');until(()=>E.hits===1);key('k');until(()=>E.hits===2);key('k')
+  until(()=>E.hits===4);check(E.sum===250,'sword N '+E.sum)
+  fresh();changeForm(P,'sword');key('i');until(()=>E.hits===3)
+  check(E.sum===174,'lift '+E.sum);key('k',0,1);until(()=>E.hits===4)
+  check(E.sum===208,'slam '+E.sum)
+  fresh();changeForm(P,'blast');key('v');tick(115)
+  check(E.forced&&E.sum===260&&E.hits===8,'stream '+E.sum)
+  fresh(1);updateResources(P,50);key('l');key('c');tick(115)
+  check(E.forced&&E.sum===216&&E.hits===10,'full '+E.sum)
+ })
+ test('physical recovery consumes one press and invalidates the old follow-up',()=>{
+  fresh();submit(E,'k');until(()=>P.hits===1)
+  submit(E,'k');until(()=>P.hits===2)
+  submit(E,'k');until(()=>P.hits===3);until(()=>P.hurtAge>.18)
+  check(E.link?.key==='n3','no launcher link')
+  press('space');tick(5);release('space')
+  check(P.energy===88&&P.inv&&!E.link,'tech held as jump or stale continuation')
+ })
+ test('clash output sets impact and drain, and simultaneous inputs prefer ND',()=>{
+  fresh();changeForm(P,'sword');queue('k');submit(E,'k');tick(21)
+  check(clash&&Math.abs(E.energy-(125-9*1.55))<1e-6,'impact')
+  tick(10);check(Math.abs(E.energy-(125-11.7*1.55))<1e-6,'drain')
+  fresh();key('j');tick(12);queue('l');queue('shift',{x:1,z:0});tick(30)
+  check(P.epoch===0&&!P.cast&&P.cancels===1&&P.pools.br.n===9,'stale lower priority cancel')
  })
  test('AI matches and rematch reset',()=>{
   const random=Math.random
@@ -159,7 +404,7 @@
  })
  test('finish freezes new input',()=>{
   fresh();training=false;E.hp=0;tick();press('k');release('k')
-  check(state==='finish'&&!events.length&&outro>0,'result state')
+  check(state==='finish'&&!P.pending.length&&outro>0,'result state')
  })
  menu(0)
  return passed

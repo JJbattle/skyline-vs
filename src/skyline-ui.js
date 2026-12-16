@@ -8,6 +8,36 @@ const pilots=[
 let bots=[robot(0),robot(1)],P,E,state='menu',training=false,pick=0,age=0,time=99,soundOn=true,ac,turned=0,dragStart=null
 let mobile=navigator.maxTouchPoints>0||matchMedia('(pointer:coarse)').matches
 document.body.classList.toggle('mobile',mobile)
+let rotationBlocked=false,gameFullscreen=false,orientationRequested=false
+async function requestLandscape(){
+ if(!mobile||!screen.orientation?.lock||orientationRequested)return
+ orientationRequested=true
+ // Some mobile browsers require fullscreen and transient user activation.
+ if(document.fullscreenEnabled&&!document.fullscreenElement&&navigator.userActivation?.isActive){
+  try{await document.documentElement.requestFullscreen();gameFullscreen=true}catch{}
+ }
+ if(state==='menu'){releaseLandscape();return}
+ try{await screen.orientation.lock('landscape')}catch{
+  // The measured viewport, never the promise, determines whether play can resume.
+  orientationRequested=false
+ }
+ syncLayout()
+}
+function releaseLandscape(){
+ if(orientationRequested)try{screen.orientation.unlock()}catch{}
+ orientationRequested=false
+ if(gameFullscreen&&document.fullscreenElement)document.exitFullscreen().catch(()=>{})
+ gameFullscreen=false
+}
+function syncLayout(){
+ const blocked=mobile&&innerHeight>innerWidth&&(state==='ready'||state==='play')
+ if(blocked!==rotationBlocked)resetInput()
+ rotationBlocked=blocked
+ $('rotate').hidden=!blocked
+}
+window.addEventListener('resize',syncLayout)
+window.visualViewport?.addEventListener('resize',syncLayout)
+screen.orientation?.addEventListener?.('change',()=>requestAnimationFrame(()=>{size();syncLayout()}))
 function audio(){
  if(!window.AudioContext||!soundOn)return
  try{ac??=new AudioContext();if(ac.state==='suspended')ac.resume()}catch{}
@@ -23,6 +53,7 @@ function toggleSound(){soundOn=!soundOn;audio();beep(520,950);$('audio').innerHT
 function soundIcon(){return icon('M3 9h4l5-4v14l-5-4H3z'+(soundOn?'M16 8q4 4 0 8M19 5q7 7 0 14':'M16 9l6 6m-6 0 6-6'))}
 function menu(i=pick){
  state='menu';pick=i;turned=0;resetInput();clearFx();touch.style.display='none'
+ releaseLandscape();syncLayout()
  const pi=pilots[i]
  for(const b of bots){b.base.visible=b.shadow.visible=b.id===i;b.p.set(0,0,0);b.base.rotation.y=0;b.pose({menu:true,selected:true,time:age})}
  ui.innerHTML=`<div class=cover style="--accent:${pi.colour}">
@@ -35,7 +66,7 @@ function menu(i=pick){
  <div class=chooser>${pilots.map((q,j)=>`<button class="pick ${i===j?'on':''}" style="--paint:${j?'#1397d6':'#ea4b31'}" onclick="audio();beep(410,680);menu(${j})" aria-pressed="${i===j}">${q.symbol}${q.name}<small>0${j+1}</small></button>`).join('')}</div></section>
  <div class="row startrow"><button class=primary id=go onclick="start(false)">开始对战 ${arrow}</button><button class=minorBtn id=practice onclick="start(true)">自由训练</button></div>
  <div class="drag row">${icon('M5 8l-3 4 3 4m14-8 3 4-3 4M2 12h20')}拖动旋转机体</div>
- <div class=map><span class=code>V0.2.0　/　CAMPUS</span><div class=row>${icon('M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13zM9 9a3 3 0 1 0 6 0 3 3 0 1 0-6 0')}明德书院 · 运动场</div></div></div>`
+ <div class=map><span class=code>V0.2.0　/　P0</span><div class=row>${icon('M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13zM9 9a3 3 0 1 0 6 0 3 3 0 1 0-6 0')}明德书院 · 运动场</div></div></div>`
 }
 const surface=R.domElement
 surface.onpointerdown=e=>{if(state==='menu'){dragStart=[e.clientX,turned];surface.setPointerCapture(e.pointerId)}}
@@ -45,7 +76,8 @@ function manual(){
  if($('manual'))return
  const rows=[
  ['WASD / 摇杆','前后靠近或拉开，左右绕行'],
- ['按住空格 / 推进','升空，落地回能'],
+ ['按住空格 / 推进','升空，落地硬直结束后回能'],
+ ['击飞后点按推进','消耗推进受身。普通倒地可提早起身'],
  ['Shift / 双击推进','高速推进、取消动作或脱离拼刀'],
  ['双点方向','垫步并切断已有追踪'],
  ['后 → 前 / G','0.34 秒内后转前，短暂防御'],
@@ -56,7 +88,7 @@ function manual(){
  ['H / 双指同按射格','星环僚机援护，每局 5 次'],
  ['Esc / 顶部计时器','暂停、查看招式、重选机体']
  ]
- ui.insertAdjacentHTML('beforeend',`<div id=manual class=shade><section class=sheet><div class="row spread sticky"><h2>操作指南</h2><button class=tool aria-label="关闭" onclick="closeGuide()">${closeIcon}</button></div><p>自动锁定对手。99 秒内优先击破对方，超时比较剩余耐久。手机建议横屏，左手推摇杆，右手点招式，可多指操作。</p>${rows.map(([a,b])=>'<div class=line><b>'+a+'</b><span>'+b+'</span></div>').join('')}<h3>跨区蓄力</h3><p>按住射击，滑入格斗或任一括号区域即可出招。离开再进入可重复输入，松开时释放已蓄满的招式。绿锁无追踪，红锁有追踪，青色提示可续招。</p><h3>赤焰 · 三态换装</h3><p>射击蓄满 2 秒松开，分离为核心。左侧任一区召回空战，右上召回剑战，右下召回炮战。首次投送需 1 秒，之后从停放点飞回。炮战点格斗发射双弹，长按蓄满可照射。</p><h3>星环 · 游击</h3><p>射击蓄满 1.5 秒释放连结光束。左下停留连续部署浮游单元，摇杆回中时随射击联动，有方向时自主追射。50 秒后右下开启 5 秒星燃。格斗命中接前格，推进中前格可双刺。</p><button class=primary onclick="closeGuide()">知道了</button></section></div>`)
+ ui.insertAdjacentHTML('beforeend',`<div id=manual class=shade><section class=sheet><div class="row spread sticky"><h2>操作指南</h2><button class=tool aria-label="关闭" onclick="closeGuide()">${closeIcon}</button></div><p>自动锁定对手。99 秒内优先击破对方，超时比较剩余耐久。手机横屏战斗，左手推摇杆，右手点招式。竖屏时对局暂停，横过手机继续。</p>${rows.map(([a,b])=>'<div class=line><b>'+a+'</b><span>'+b+'</span></div>').join('')}<h3>跨区蓄力</h3><p>按住射击，滑入格斗或任一括号区域即可出招。离开再进入可重复输入，松开时释放已蓄满的招式。绿锁无追踪，红锁有追踪，青色提示可续招。拖到括号上半部出特格，下半部出特射。空槽无招式。</p><h3>赤焰 · 三态换装</h3><p>射击蓄满 2 秒松开，分离为核心。左侧任一区召回空战，右上召回剑战，右下召回炮战。首次投送需 1 秒，之后从停放点飞回。炮战点格斗发射双弹，长按蓄满可照射。拼刀时松开蓄满的射击可花 30 BP 分离反击。</p><h3>星环 · 游击</h3><p>射击蓄满 1.5 秒释放连结光束。左下停留连续部署浮游单元，摇杆回中时随射击联动，有方向时自主追射。50 秒后右下开启 5 秒星燃。格斗命中接前格，推进中前格可双刺。</p><h3>倒地与起身</h3><p>倒地值达 5 强制倒地，无法受身。起身保护中可以移动，主动出招会立即结束保护。</p><button class=primary onclick="closeGuide()">知道了</button></section></div>`)
 }
 function closeGuide(){$('manual')?.remove()}
 function hud(){
@@ -83,7 +115,7 @@ function availability(k){
   const ready=!m.deploy||(!P.podWait&&P.drones.some(d=>!d.mode))
   return [p.n+'/'+p.max,ready?(p.n+fraction)/p.max:0]
  }
- if(m.boost)return [boostCost(P,m.boost)+' BP',Math.min(1,P.energy/boostCost(P,m.boost))]
+ if(m.boost)return [m.boost+' BP',Math.min(1,P.energy/m.boost)]
  return ['∞',1]
 }
 function drawLoadout(){
@@ -119,18 +151,20 @@ function drawHud(){
  for(const [i,b] of [P,E].entries()){txt('hp'+i,b.hp);$('bar'+i).style.width=$('lag'+i).style.width=b.hp/6+'%'}
  txt('clock',training?'∞':Math.ceil(Math.max(0,time)))
  txt('form',pilots[P.id].name+' · '+(P.seed?'星燃':P.spec.name))
- txt('energy','BP '+Math.floor(P.energy));$('power').style.width=P.energy/P.maxBP*100+'%';$('power').style.background=P.energy<boostCost(P,24)?'#ff9d49':'var(--c)'
- txt('move',P.down?'倒地保护':P.stun?'硬直':P.message>0?P.label:'')
+ txt('energy','BP '+Math.floor(P.energy));$('power').style.width=P.energy/P.maxBP*100+'%';$('power').style.background=P.energy<boostCost(P,rules.motion.nd)?'#ff9d49':'var(--c)'
+ const status={capture:'捕缚',launch:'击飞 · 推进受身',knockdown:'倒地',forcedDown:'强制倒地',
+  prone:P.forced?'强制倒地':'倒地 · 推进起身',rising:'起身',stagger:'硬直',recoil:'硬直',landing:'落地硬直'}
+ txt('move',status[phaseOf(P)]||(P.inv?'保护 '+P.inv.toFixed(1)+'s':P.message>0?P.label:''))
  drawLoadout()
  const intro=countdown||(!training&&!clash&&matchAge<.78)
  $('callout').classList.toggle('intro',!!intro)
  let message=''
  if(state==='finish')message=time?'K.O.':'TIME UP'
  else if(countdown)message=Math.ceil(countdown)
- else if(clash)message='拼刀 · '+Math.ceil(P.energy)+' / '+Math.ceil(E.energy)+' BP · 双击推进脱离'
+ else if(clash)message='拼刀 · '+Math.ceil(P.energy)+' / '+Math.ceil(E.energy)+' BP · '+(!P.id&&chargeLevel('j')>=1?'松射击反击':mobile?'双击推进脱离':'Shift 脱离')
  else if(intro)message='SHIT!'
  else if(training&&matchAge<.78)message='自由训练'
- else if(P.down)message='击倒'
+ else if(P.down)message=P.reaction==='rising'?'起身':P.forced?'强制倒地':'击倒'
  txt('callout',message)
  const follow=!!P.link&&!E.down&&!E.inv&&E.hp>0
  $('lock').classList.toggle('follow',follow)
@@ -145,13 +179,14 @@ function modal(paused){
  let reason=P.hp===E.hp?'平局':P.hp>E.hp?'胜利':'落败'
  ui.innerHTML=`<div class=shade><section class=sheet><div class=code>${paused?'PAUSED':time<=0?'TIME UP':'KNOCK OUT'}　 /　 SKYLINE VS</div>
  <h2>${paused?(training?'训练暂停':'对战暂停'):reason}</h2><p>${pilots[P.id].name}　${P.hp} HP　　 vs　　${pilots[E.id].name}　${E.hp} HP</p>
- <div class=score><div>最高连击<b>${P.bestHit}</b></div><div>最高连伤<b>${P.bestDmg}</b></div><div>冲刺取消<b>${P.cancels}</b></div></div>
+ <div class=score><div>最高连击<b>${P.bestHit}</b></div><div>最高连伤<b>${P.bestDmg}</b></div><div>动作取消<b>${P.cancels}</b></div></div>
  <div class="row tools"><button class=primary onclick="${paused?'pause()':'start(false)'}">${paused?'继续':'再战一局'}</button>${paused?'<button class=minorBtn onclick="manual()">操作指南</button>':''}<button class=minorBtn onclick="menu()">重选机体</button></div>
  </section></div>`
 }
 function pause(){if($('manual')){closeGuide();return}
  if(state==='play'||state==='ready'){state='pause';modal(true)}
  else if(state==='pause'){state=countdown?'ready':'play';audio();hud();drawHud();camera(0)}
+ syncLayout()
 }
 onblur=()=>{if(state==='play'||state==='ready')pause();resetInput()}
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&(state==='play'||state==='ready'))pause()})

@@ -34,11 +34,12 @@ function bladePath(b){
  b.prevTip=tip;b.prevHand=hand
 }
 function init(b,z){
- Object.assign(b,{hp:600,maxBP:b.id?125:100,guard:0,guardCD:0,capture:0,fire:0,stun:0,down:0,hit:0,inv:0,vy:0,
+ Object.assign(b,{hp:600,maxBP:b.id?125:100,guard:0,guardCD:0,fire:0,hit:0,vy:0,
+  pending:[],history:[],serial:0,groundSpeed:zero(),airborne:false,
   chainTime:0,hits:0,sum:0,bestHit:0,bestDmg:0,cancels:0,scale:1,downValue:0,
   gauge:0,seed:0,podWait:0,epoch:0,message:0,label:'',vector:zero(),push:zero(),
   walk:0,strafe:0,velocity:zero(),side:1,think:0,plan:0,jump:0,aiFire:0,prevTip:null,lockBP:0,aiChange:8,aiCharge:0})
- b.energy=b.maxBP
+ clearReaction(b);b.energy=b.maxBP
  changeForm(b,b.id?'orbit':'force')
  b.base.visible=b.shadow.visible=true;b.p.set(0,0,z);b.base.rotation.y=z>0?Math.PI:0;b.pose()
 }
@@ -46,17 +47,20 @@ function start(practice=false){
  resetInput();clearFx();audio();beep(210,810,.32);training=practice
  P=bots[pick];E=bots[1-pick];matchAge=combatTime=outro=0;time=rules.limit
  countdown=practice?0:3;state=practice?'play':'ready'
+ requestLandscape()
  const z=practice?rules.trainingSpawn:rules.spawn
  init(P,z);init(E,-z)
- camDir.set(0,0,-1);hud();drawHud();camera(1)
+ camDir.set(0,0,-1);hud();drawHud();camera(1);syncLayout()
 }
 function note(b,label,t=.62){b.message=t;b.label=label}
 function guard(b){
- if(b.energy<boostCost(b,12)){note(b,'推进不足');return}
- b.guard=.46;b.energy-=boostCost(b,12);b.lockBP=.58;b.guardCD=.92
+ const m=rules.motion
+ if(b.energy<m.guard){note(b,'推进不足');return 'resource'}
+ b.link=null;b.guard=m.guardTime;b.energy-=m.guard;b.lockBP=m.guardDelay;b.guardCD=m.guardCD
  note(b,'护壁展开',.45);beep(370,940)
  let o=mesh(S,new T.CircleGeometry(3.6,6),new T.MeshBasicMaterial({color:0x70ffff,side:T.DoubleSide,transparent:true,opacity:.38,depthWrite:false}),0,0,0)
- fx.push({o,v:zero(),ttl:.46,life:.46,guard:b})
+ fx.push({o,v:zero(),ttl:m.guardTime,life:m.guardTime,guard:b})
+ return 'guard'
 }
 function crescent(b,t,kind){
  if(kind==='thrust')return
@@ -72,34 +76,46 @@ function crescent(b,t,kind){
  }
 }
 function interrupt(b){
+ if(b.attack)b.lockBP=Math.max(b.lockBP,rules.motion.meleeDelay)
  b.attack=b.cast=b.link=null;b.capture=0;b.dash=b.step=b.fire=b.split=0
+ b.groundSpeed.setScalar(0)
  if(b.id)b.wingman.visible=false
 }
+function breakAction(b){
+ interrupt(b);discardInputs(b,'interrupted');b.landing=0;b.aiCharge=0
+}
+function vulnerable(b){return !b.down&&!b.inv&&b.hp>0}
 function damage(b,t,[base,penalty,down,reaction],label,melee=false,modifier=1){
- if(t.inv||t.down||t.hp<=0)return false
+ if(!vulnerable(t))return false
  if(t.guard){
   spark(center(t),cyan);beep(625,410,.16);note(t,'防御成功')
-  if(melee){interrupt(b);b.stun=.25;b.push.copy(b.p).sub(t.p).normalize().multiplyScalar(16)}
+  if(melee){breakAction(b);setReaction(b,'recoil',rules.motion.recoil);b.push.copy(b.p).sub(t.p).normalize().multiplyScalar(16)}
   return false
  }
- if(clash){clash=null;interrupt(b)}
- interrupt(t)
+ if(clash){clash=null;breakAction(b)}
+ breakAction(t)
  if(!t.chainTime){t.hits=t.sum=t.raw=t.downValue=0;t.scale=1}
  t.raw+=base*modifier*t.scale
  const total=Math.round(t.raw)
  t.hp=Math.max(0,t.hp-(total-t.sum));t.hit=.19;t.hits++;t.sum=total;t.chainTime=rules.combo;t.lastHit=label
  t.scale=Math.max(rules.minScale,t.scale-penalty/100);t.downValue+=down
  b.bestHit=Math.max(b.bestHit,t.hits);b.bestDmg=Math.max(b.bestDmg,t.sum)
- const strong=t.downValue>=rules.down-1e-8||reaction==='down'||reaction==='slam'
- t.stun=strong?.83:reaction==='capture'?.85:reaction==='lift'?.63:melee?.46:.21
+ const h=rules.hurt
+ t.forced=t.downValue>=rules.down-1e-8
+ const strong=t.forced||reaction==='down'||reaction==='slam'
+ const launch=reaction==='lift'||reaction==='launch'
+ setReaction(t,launch?'launch':'stagger',reaction==='lift'?h.lift:launch?h.launch:melee?h.melee:h.shot)
  t.push.copy(t.p).sub(b.p);t.push.y=0
- t.push.normalize().multiplyScalar(strong?30:reaction==='launch'?23:reaction==='capture'?0:melee?4:2)
- t.vy=reaction==='slam'?-19:reaction==='lift'?14:strong||reaction==='launch'?9:Math.max(t.vy,0)
+ t.push.normalize().multiplyScalar(strong?h.knockSpeed:reaction==='launch'?h.launchPush:reaction==='capture'?0:melee?h.meleePush:h.shotPush)
+ t.vy=reaction==='slam'?-h.slamSpeed:reaction==='lift'?h.liftSpeed:strong||reaction==='launch'?h.launchSpeed:Math.max(t.vy,0)
  if(!strong&&reaction==='capture'){
-  t.capture=.48;t.vy=0;wave(center(t),cyan,3.6)
+  setReaction(t,'capture',h.capture);t.capture=h.capture;t.vy=0;wave(center(t),cyan,3.6)
  }
- if(strong){t.down=.83;t.inv=1.13;wave(center(t),b.id?cyan:gold,5.4)}
- if(melee||strong){freeze=strong?.075:.037;wave(center(t),0xffffd9,strong?4:2.7)}
+ if(strong){
+  t.down=1;setReaction(t,t.forced?'forcedDown':'knockdown')
+  b.link=null;wave(center(t),b.id?cyan:gold,5.4)
+ }
+ if(melee||strong){freeze=strong?rules.action.downPause:rules.action.meleePause;wave(center(t),0xffffd9,strong?4:2.7)}
  shake=strong?.33:melee?.15:.05
  spark(center(t),melee?0xffb229:0x37eaff,melee?15:6)
  beep(strong?210:135,39,melee?.26:.13,'sawtooth',melee?.15:.05)
@@ -139,7 +155,7 @@ function updateShots(dt){
   if(m.returning)o.rotateZ(matchAge*19)
   const step=Math.min(a.left,m.speed*dt)
   p.addScaledVector(v,step/m.speed);a.left-=step
-  if(!a.hit&&swept(prev,p,dest,1.72+m.radius)){
+  if(!a.hit&&vulnerable(t)&&swept(prev,p,dest,1.72+m.radius)){
    damage(b,t,m.hit,m.name,false,a.scale);a.hit=true
    if(!m.returning)a.left=0
   }
@@ -200,50 +216,43 @@ function updateCast(b,t,dt){
  }
  if(a.age>=a.duration){b.cast=null;if(m.assist)b.wingman.visible=false}
 }
-function selectMove(b,cmd){
- const {k,x,z}=cmd,s=b.spec
- const source=b.attack||b.cast||b.link
- if(source){
-  const edges=s.links[source.key]||[]
-  for(const e of edges){
-   if(e.key!==k||e.front&&z<.42)continue
-   const opened=e.hit?source.lastHit:source.fired?source.move.wind:undefined
-   if(opened!==undefined&&source.age-opened<=e.window)return {key:e.to,scale:e.scale??1}
-  }
- }
- if(b.attack||b.cast)return null
- if(k==='k'){
-  if(b.dash&&z>.42&&s.moves.bd)return {key:'bd'}
-  if(Math.abs(x)>.4&&Math.abs(x)>Math.abs(z)&&s.moves.side)return {key:'side'}
-  if(z>.42&&s.moves.front)return {key:'front'}
-  if(z<-.42&&s.moves.back)return {key:'back'}
- }
- return {key:k==='c'&&b.seed?'full':s.slots[k]}
-}
 function beginAction(b,t,cmd){
- const direct=b.spec.moves[b.spec.slots[cmd.k]]
- if(direct?.summon){summon(b,direct.summon);return true}
- const selected=selectMove(b,cmd)
- if(!selected)return false
- const {key,scale=1}=selected,m=b.spec.moves[key]
- if(!m){note(b,'未配置');return true}
- if(m.seed){
-  if(b.gauge<rules.orbit.seed){note(b,'星燃充能中');return true}
-  b.gauge=0;b.seed=rules.orbit.duration;b.energy=b.maxBP
-  wave(center(b),cyan,8);note(b,'星燃 · 推进强化');return true
+ if(b.reaction||clash||b.guard||!b.hp)return 'locked'
+ const selected=selectMove(b,t,cmd)
+ if(selected.wait)return 'wait'
+ if(selected.reject)return selected.reject
+ const {key,scale=1,route}=selected,m=b.spec.moves[key]
+ if(!m){note(b,'未配置');return 'unassigned'}
+ if(m.summon){
+  if(!summon(b,m.summon))return 'resource'
+  b.inv=0;return route
  }
- if(m.pool&&!b.pools[m.pool].n){note(b,'残弹不足');return true}
- if(m.deploy){deploy(b,t,cmd);return true}
- const cost=boostCost(b,m.boost||0)
- if(cost>b.energy){note(b,'推进不足');return true}
- b.energy-=cost
+ if(m.seed){
+  if(b.gauge<rules.orbit.seed){note(b,'星燃充能中');return 'resource'}
+  b.inv=0;b.gauge=0;b.seed=rules.orbit.duration;b.energy=b.maxBP
+  wave(center(b),cyan,8);note(b,'星燃 · 推进强化');return 'seed'
+ }
+ if(m.pool&&!b.pools[m.pool].n){note(b,'残弹不足');return 'resource'}
+ if(m.deploy){
+  if(!deploy(b,t,cmd))return 'resource'
+  b.inv=0;return 'deploy'
+ }
+ const cost=m.boost||0
+ if(cost>b.energy){note(b,'推进不足');return 'resource'}
+ const stage=route==='branch'?(b.attack||b.link).stage+1:1
+ if(route==='cancel')b.cancels++
+ b.energy-=cost;b.inv=0
+ if(cost||m.kind)b.lockBP=Math.max(b.lockBP,rules.motion.meleeDelay)
  interrupt(b)
- const tracking=redLock(b,t)
- const a={move:m,key,age:0,scale,epoch:tracking?t.epoch:-1,aim:center(t),fired:0}
+ const tracking=redLock(b,t,m)
+ const a={move:m,key,age:0,scale,epoch:tracking?t.epoch:-1,aim:center(t),fired:0,
+          serial:++b.serial,stage,route,approach:0}
  if(m.kind){
-  const dir=t.p.clone().sub(b.p);dir.y=0;dir.normalize()
+  const dir=t.p.clone().sub(b.p);dir.y=0
+  const travel=Math.min(m.reach,Math.max(0,dir.length()-rules.action.stopAt))
+  a.approach=Math.min(travel/m.speed,Math.max(0,m.wind-rules.action.windMin))
   b.side=cmd.x<0?-1:1
-  b.attack={...a,kind:m.kind,dir,left:m.reach,phase:0,duration:m.wind+(m.hits.length-1)*m.interval+m.recovery}
+  b.attack={...a,kind:m.kind,dir:dir.normalize(),left:m.reach,phase:0,duration:m.wind+(m.hits.length-1)*m.interval+m.recovery}
   beep(410,84,.22)
  }else{
   const count=m.pool?Math.min(m.count,b.pools[m.pool].n):m.count||1
@@ -251,41 +260,44 @@ function beginAction(b,t,cmd){
   if(m.split){b.epoch++;b.split=.46}
  }
  note(b,m.name)
- return true
+ return route
 }
 function advanceMelee(b,t,dt){
  const a=b.attack,m=a.move
  a.age+=dt;a.phase=Math.min(1,a.age/a.duration)
- const delta=t.p.clone().sub(b.p),dy=delta.y;delta.y=0
+ const tracking=a.epoch===t.epoch
+ if(tracking)a.aim.copy(center(t))
+ const delta=a.aim.clone().sub(center(b)),dy=delta.y;delta.y=0
  const dist=delta.length()
- if(a.epoch===t.epoch&&dist>.01)a.dir.copy(delta).normalize()
- if(a.age<m.wind||a.fired<m.hits.length){
-  const step=Math.min(a.left,Math.max(dist-4.2,0),m.speed*dt)
+ const phase=attackPhase(a)
+ if(tracking&&dist>.01&&(phase==='approach'||phase==='windup'))a.dir.copy(delta).normalize()
+ if(phase==='approach'||phase==='windup'||phase==='active'){
+  const step=Math.min(a.left,Math.max(dist-rules.action.stopAt,0),m.speed*dt)
   b.p.addScaledVector(a.dir,step);a.left-=step
-  if(a.kind==='spin'&&dist>5)b.p.addScaledVector(new V(-a.dir.z,0,a.dir.x),b.side*dt*14)
-  if(a.epoch===t.epoch&&dist<m.reach+5){
+  if(a.kind==='spin'&&dist>5)b.p.addScaledVector(new V(-a.dir.z,0,a.dir.x),b.side*dt*rules.action.sideSpeed)
+  if(tracking&&dist<m.reach+5){
    const arc=a.kind==='dive'?Math.sin(Math.PI*Math.min(1,a.age/m.wind))*4:0
-   b.p.y+=clamp(dy+arc,-dt*52,dt*52);b.vy=0
+   const vertical=(m.verticalSpeed??rules.action.verticalSpeed)*dt
+   b.p.y+=clamp(dy+arc,-vertical,vertical);b.vy=0
   }
  }else if(a.key==='cross'&&a.lastHit&&a.age<a.lastHit+.13)b.p.addScaledVector(a.dir,dt*64)
- if(a.age>=a.duration)b.attack=null
+ if(a.age>=a.duration){b.attack=null;b.lockBP=Math.max(b.lockBP,rules.motion.meleeDelay)}
 }
 function activeHit(b){
  const a=b.attack
- if(!a||a.fired>=a.move.hits.length)return null
+ if(!a||attackPhase(a)!=='active')return null
  const since=a.age-a.move.wind-a.fired*a.move.interval
  if(since< -1e-8)return null
- a.remaining=a.move.active-since
- return center(b).addScaledVector(a.dir,3.45)
+ if(since>a.move.active){
+  if(!a.fired)note(b,'挥空',.36)
+  a.fired++
+  return null
+ }
+ return center(b).addScaledVector(a.dir,rules.action.offset)
 }
 function strike(b,t,point,breakthrough=false){
  const a=b.attack,m=a.move,index=a.fired
- if(!breakthrough&&point.distanceTo(center(t))>m.radius+1.15){
-  if(a.remaining>0)return
-  a.fired++
-  if(!index)note(b,'挥空',.36)
-  return
- }
+ if(!breakthrough&&(!vulnerable(t)||point.distanceTo(center(t))>m.radius+rules.action.body))return
  a.fired++
  crescent(b,t,a.kind)
  if(!damage(b,t,m.hits[index],m.name,true,a.scale))return
@@ -299,6 +311,7 @@ function meleeContact(){
  const p=activeHit(P),e=activeHit(E)
  if(p&&e&&p.distanceTo(e)<P.attack.move.radius+E.attack.move.radius){
   clash={age:0}
+  for(const b of bots)discardInputs(b,'clash')
   wave(p.lerp(e,.5),gold,4)
   tickClash(0)
   return
@@ -309,47 +322,65 @@ function meleeContact(){
 function tickClash(dt){
  const cfg=rules.clash
  clash.age+=dt
- let escape=null
  if(dt){
   if(Math.floor(clash.age*9)!==Math.floor((clash.age-dt)*9))spark(center(P).lerp(center(E),.5),gold,4)
-  const cmd=controls(dt).cmd
-  if(cmd&&['step','shift'].includes(cmd.k)&&P.energy>=cfg.escape)escape=P
-  else if(!training&&clash.age>.48&&E.energy>=cfg.escape&&E.energy<P.energy)escape=E
+  controls()
+  if(!training&&clash.age>cfg.aiEscape&&E.energy>=cfg.escape&&E.energy<P.energy)submit(E,'shift')
  }
  for(const b of bots){
   const t=b===P?E:P
   b.energy=Math.max(0,b.energy-(dt?dt*cfg.drain:cfg.impact)*t.attack.move.power)
  }
- if(P.energy&&E.energy&&(!escape||escape.energy<cfg.escape))return
- clash=null;events=[]
+ let escape=null
+ if(P.energy&&E.energy){
+  for(const b of bots){
+   const cmd=b.pending.shift()
+   if(!cmd)continue
+   if(cmd.k==='c'&&!b.id&&b.energy>=rules.pack.counter.cost){
+    resolveInput(cmd,'counter',b);clash=null
+    counterPack(b,b===P?E:P)
+    return
+   }
+   if(['step','shift'].includes(cmd.k)&&b.energy>=cfg.escape){
+    escape=b;resolveInput(cmd,'escape',b);break
+   }
+   resolveInput(cmd,'locked',b)
+  }
+  if(!escape)return
+ }
+ clash=null
+ for(const b of bots)discardInputs(b,'clash-end')
  if(!P.energy&&!E.energy){
-  for(const b of bots){interrupt(b);b.stun=cfg.stun;note(b,'拼刀 · 平手')}
+  for(const b of bots){interrupt(b);setReaction(b,'recoil',cfg.stun);note(b,'拼刀 · 平手')}
   return
  }
  const loser=!P.energy?P:!E.energy?E:escape,winner=loser===P?E:P
  interrupt(loser)
- if(loser===escape&&loser.energy>=cfg.escape){
-  loser.energy-=cfg.escape;loser.stun=cfg.stun
-  loser.push.copy(loser.p).sub(winner.p).normalize().multiplyScalar(cfg.distance*3.8)
+ if(escape){
+  loser.energy-=cfg.escape;setReaction(loser,'recoil',cfg.stun)
+  loser.push.copy(loser.p).sub(winner.p).setY(0).setLength(cfg.distance*rules.hurt.friction)
   winner.attack.fired=winner.attack.move.hits.length
   winner.attack.age=winner.attack.duration-winner.attack.move.recovery
   crescent(winner,loser,winner.attack.kind);note(loser,'脱离拼刀')
  }else strike(winner,loser,center(loser),true)
 }
 function boost(b,cmd,f,right){
- const a=b.attack||b.cast
- if(a&&a.age<a.move.nd)return false
- const step=cmd.k==='step',cost=boostCost(b,step?14:24)
- if(b.energy<cost){note(b,'推进不足');return true}
+ const a=b.attack||b.cast,m=rules.motion
+ if(a){
+  if(a.move.nd===false||a.age>(a.move.ndEnd??a.duration))return 'closed'
+  if(a.age<a.move.nd)return 'wait'
+ }
+ const step=cmd.k==='step',cost=boostCost(b,step?m.step:m.nd)
+ if(b.energy<cost){note(b,'推进不足');return 'resource'}
  interrupt(b)
  b.vector.copy(f).multiplyScalar(cmd.z).addScaledVector(right,cmd.x)
  if(b.vector.length()<.12)b.vector.copy(f)
- b.vector.normalize();b.energy-=cost;b.lockBP=.56;b.vy=0
- if(step){b.step=.17;b.epoch++}else b.dash=.23
+ b.vector.normalize();b.energy-=cost;b.lockBP=m.delay;b.vy=0
+ if(step){b.step=m.stepTime;b.epoch++}else b.dash=m.ndTime
  if(a)b.cancels++
  note(b,a?'推进取消':step?'垫步':'高速推进',.34)
  beep(240,63,.25);spark(center(b),cyan,6)
- return true
+ return step?'step':'dash'
 }
 function aiInput(b,t,dt,d){
  if(training)return {x:0,z:0}
@@ -359,78 +390,83 @@ function aiInput(b,t,dt,d){
  }
  const desired={orbit:26,force:14,sword:9,blast:31,core:23}[b.form]
  let x=b.side*.72,z=d>desired+3?1:d<desired-3?-.8:0,k
+ if(b.reaction){
+  if(b.reaction==='launch'&&b.hurtAge>=rules.hurt.techAfter&&b.plan>.45)submit(b,'recover',{x,z})
+  return {x:0,z:0}
+ }
  if(t.down||t.inv>.15)return {x,z}
  if(!b.aiChange&&b.spec.charge.j)b.aiCharge+=dt
  if(b.form==='core'&&!b.recall)k=b.plan<.33?'u':b.plan<.67?'o':'l'
  else if(b.link&&Math.random()<dt*8){
-  k=b.link.key==='pierce'?'i':'k';z=b.plan<.3?1:0;x=0
+  const edges=b.spec.links[b.link.key],e=edges[Math.floor(b.plan*edges.length)]
+  k=e.key;z=e.front?1:0;x=0
  }else if(!b.attack&&!b.cast&&!b.aiFire){
   if(b.id&&b.gauge>=rules.orbit.seed)k='l'
   else if(b.aiCharge>=b.spec.charge.j){b.aiCharge=0;b.aiChange=b.id?6:10;k='c'}
   else if(t.attack&&d<11&&!b.guardCD&&Math.random()<.14)k='guard'
   else if(d<12&&b.form!=='core')k=Math.random()<.24?'i':'k'
   else if(b.energy>26&&Math.random()<.19)k='step'
-  else if(d<b.spec.lock)k=Math.random()<.24?'u':!b.aiCharge?'j':null
+  else if(redLock(b,t))k=Math.random()<.24?'u':!b.aiCharge?'j':null
   b.aiFire=k?.35+Math.random()*.64:.1
  }
- return {cmd:k?{k,x,z}:null,x,z,up:b.jump>0}
+ if(k)submit(b,k,{x,z})
+ return {x,z,up:b.jump>0}
 }
 function tickTimers(b,dt){
- for(const key of ['guard','guardCD','fire','hit','stun','down','inv','step','dash','message','lockBP','chainTime','aiFire','jump','think','aiChange','podWait','split'])
+ for(const key of ['guard','guardCD','fire','hit','landing','step','dash','message','lockBP','chainTime','aiFire','jump','think','aiChange','podWait','split'])
   b[key]=Math.max(0,b[key]-dt)
  if(b.link){
   if(b.link!==b.attack)b.link.age+=dt
-  if(b.link.age-b.link.lastHit>rules.follow)b.link=null
+  const elapsed=b.link.age-b.link.lastHit
+  if(!b.spec.links[b.link.key].some(e=>elapsed<=e.window))b.link=null
  }
- if(b.capture>0){
-  b.capture=Math.max(0,b.capture-dt)
-  if(!b.capture){
-   b.vy=11;b.push.copy(b.p).sub((b===P?E:P).p).normalize().multiplyScalar(28)
-   wave(center(b),cyan,4)
-  }
- }
- if(!b.chainTime){b.scale=1;b.downValue=0}
+ updateReaction(b,dt)
+ if(!b.chainTime)resetCombo(b)
  updateResources(b,dt)
 }
 function run(b,t,dt){
  const f=t.p.clone().sub(b.p);f.y=0;const dist=f.length()
  if(dist<.001)f.z=b===P?-1:1
  f.normalize();const right=new V(-f.z,0,f.x)
- const {cmd,x,z,up}=b===P?controls(dt):aiInput(b,t,dt,dist)
- const free=!b.stun&&!b.down&&!b.guard
- if(cmd&&free&&!b.step&&(!b.dash||cmd.k==='k'&&cmd.z>.42&&b.spec.moves.bd)){
-  let done=false
-  if(cmd.k==='guard'){
-   if(!b.guardCD&&!b.attack&&!b.cast){guard(b);done=true}
-  }else if(cmd.k==='shift'||cmd.k==='step')done=boost(b,cmd,f,right)
-  else done=beginAction(b,t,cmd)
-  if(done&&b===P)events=events.filter(e=>e!==cmd)
- }
+ const {x,z,up}=b===P?controls():aiInput(b,t,dt,dist)
+ processInputs(b,t,f,right)
+ const m=rules.motion,seed=rules.orbit
+ const free=!b.reaction&&!b.guard&&!b.landing
  const startPos=b.p.clone(),boosting=b.dash||b.step
- b.walk=free?z:0;b.strafe=free?x:0
+ const canMove=free&&!b.attack&&!b.cast?.move.stop&&!boosting
+ b.walk=canMove?z:0;b.strafe=canMove?x:0
  if(boosting){
-  let advance=dt*(b.step?35:b.spec.dash*(b.seed?1.32:1))
+  let advance=dt*(b.step?m.stepSpeed:b.spec.dash*(b.seed?seed.dash:1))
   if(b.vector.dot(f)>.8)advance=Math.min(Math.max(dist-3.65,0),advance)
   b.p.addScaledVector(b.vector,advance)
   if(Math.random()<dt*36)spark(center(b).addScaledVector(b.vector,-1.5),cyan,1)
  }else if(b.attack)advanceMelee(b,t,dt)
- else if(free&&!b.guard&&!b.cast?.move.stop){
-  const v=f.clone().multiplyScalar(z).addScaledVector(right,x).clampLength(0,1)
-  b.p.addScaledVector(v,dt*b.spec.move*(b===E?.78:1))
- }
+ else if(canMove){
+  const v=f.clone().multiplyScalar(z).addScaledVector(right,x).clampLength(0,1).multiplyScalar(b.spec.move)
+  const accel=b.groundSpeed.dot(v)<0?(b.spec.turn??m.turn):(b.spec.accel??m.accel)
+  b.groundSpeed.add(v.sub(b.groundSpeed).clampLength(0,accel*dt))
+  b.p.addScaledVector(b.groundSpeed,dt)
+ }else b.groundSpeed.setScalar(0)
  const face=b.attack?.dir||f
  b.base.rotation.y=Math.atan2(face.x,face.z)
- if(up&&free&&b.energy>0&&!boosting&&!b.attack&&!b.cast?.move.stop&&b.p.y<17){
-  b.vy=13.6;b.energy=Math.max(0,b.energy-boostCost(b,dt*30));b.lockBP=.28
+ if(up&&canMove&&b.energy>0){
+  b.vy=b.p.y<m.ceiling?m.jumpSpeed:0
+  b.energy=Math.max(0,b.energy-boostCost(b,dt*m.jumpDrain));b.lockBP=m.jumpDelay
  }else if(!boosting&&!b.capture){
-  b.vy=Math.max(-23,b.vy-b.spec.gravity*(b.seed?.52:1)*dt)
-  if(!b.lockBP&&!b.attack&&b.p.y<.1)b.energy=Math.min(b.maxBP,b.energy+49*dt)
+  b.vy=Math.max(-m.fall,b.vy-b.spec.gravity*(b.seed?seed.gravity:1)*dt)
+  if(free&&!b.lockBP&&!b.attack&&!b.airborne&&b.p.y<=0)b.energy=Math.min(b.maxBP,b.energy+(b.spec.recharge??m.recharge)*dt)
  }
- b.p.y=clamp(b.p.y+b.vy*dt,0,17);if(b.p.y<=0)b.vy=0
- b.p.addScaledVector(b.push,dt);b.push.multiplyScalar(Math.exp(-dt*3.8))
- b.p.y=clamp(b.p.y,0,17)
- const sep=t.p.clone().sub(b.p);sep.y=0
- if(sep.length()<3.55&&b.attack?.key!=='cross'&&t.attack?.key!=='cross')b.p.addScaledVector(f,sep.length()-3.55)
+ b.p.y=clamp(b.p.y+b.vy*dt,0,m.ceiling)
+ if(b.p.y<=0){
+  if(b.airborne&&free&&!b.attack&&!boosting)b.landing=b.energy?m.land:m.emptyLand
+  b.vy=0
+ }
+ b.airborne=b.p.y>0
+ b.p.addScaledVector(b.push,dt);b.push.multiplyScalar(Math.exp(-dt*rules.hurt.friction))
+ b.p.y=clamp(b.p.y,0,m.ceiling)
+ const sep=t.p.clone().sub(b.p)
+ if(sep.length()<3.55&&!b.down&&!t.down&&!b.inv&&!t.inv&&b.attack?.key!=='cross'&&t.attack?.key!=='cross')
+  b.p.addScaledVector(f,sep.length()-3.55)
  const r=Math.hypot(b.p.x,b.p.z)
  if(r>45){b.p.x*=45/r;b.p.z*=45/r}
  b.velocity.copy(b.p).sub(startPos).multiplyScalar(1/dt)

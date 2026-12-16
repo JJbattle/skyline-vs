@@ -64,8 +64,9 @@ function resetGear(b){
  }
 }
 function changeForm(b,form){
+ discardInputs(b,'form-change')
  b.form=form;b.spec=forms[form];fillPools(b)
- b.attack=b.cast=b.link=null;b.fire=b.split=b.dash=b.step=0
+ b.attack=b.cast=b.link=null;b.fire=b.split=b.dash=b.step=b.aiCharge=0
  if(b===P)clearWeaponInputs()
  if(b.id)return
  b.body.visible=form!=='core';b.jet.visible=!b.body.visible
@@ -80,6 +81,20 @@ function detachPack(b,dir){
  Object.assign(r,{dir:dir.clone(),state:'launch',left:forms.force.moves.n1.reach,hit:false})
  changeForm(b,'core');note(b,'分离 · 选择装备',1.1);spark(center(b),gold)
 }
+// Provisional clash branch. The detached rack remains available for recall.
+function counterPack(b,t){
+ const cfg=rules.pack.counter,r=b.racks.find(r=>r.state==='mounted')
+ const origin=center(b)
+ b.energy-=cfg.cost
+ breakAction(t);breakAction(b)
+ S.add(r.o);r.p.copy(b.p);r.p.y=1.15;r.o.rotation.set(0,0,0)
+ r.state='parked';r.o.visible=r.marker.visible=true;r.marker.position.set(r.p.x,.09,r.p.z)
+ changeForm(b,'core')
+ b.push.copy(b.p).sub(t.p).setY(0).setLength(cfg.recoil)
+ wave(origin,gold,cfg.radius);spark(origin,gold,24)
+ if(origin.distanceTo(center(t))<=cfg.radius)damage(b,t,cfg.hit,'分离反击')
+ note(b,'分离反击 · 选择装备')
+}
 function summon(b,form){
  if(b.recall)return note(b,'召回中')
  const r=b.racks.find(r=>r.form===form)
@@ -90,6 +105,7 @@ function summon(b,form){
  }else r.state='return'
  r.o.visible=true;r.marker.visible=false;r.elapsed=0;r.hit=false;b.recall=r
  note(b,forms[form].name+' · '+(r.state==='delivery'?'投送':'召回'))
+ return true
 }
 // The track is open. Recheck the direct segment every tick, climbing above any blocking scenery.
 function route(from,to,obstacles=campusBounds){
@@ -107,7 +123,7 @@ function updatePacks(b,t,dt){
  const cfg=rules.pack
  for(const r of b.racks){
   if(r.state==='reserve'||r.state==='mounted'||r.state==='parked')continue
-  const before=r.p.clone()
+  const before=r.p.clone(),attacking=r.state==='return'||r.state==='launch'&&r.left>0
   if(r.state==='launch'){
    const step=Math.min(r.left,cfg.speed*dt)
    r.p.addScaledVector(r.dir,step);r.left-=step
@@ -127,12 +143,12 @@ function updatePacks(b,t,dt){
    if(delivery)r.p.lerp(goal,Math.min(1,dt/Math.max(dt,cfg.delivery-r.elapsed+dt)))
    else r.p.add(target.clone().sub(r.p).clampLength(0,dt*(cfg.returnSpeed+cfg.acceleration*r.elapsed)))
   }
-  if(!r.hit&&r.state!=='delivery'&&swept(before,r.p,center(t),3.35)){
+  if(attacking&&!r.hit&&swept(before,r.p,center(t),3.35)){
    r.hit=damage(b,t,r.state==='return'?cfg.recall:cfg.launch,forms[r.form].name+'装备')
   }
   if(b.recall!==r||!b.hp)continue
   if(r.state==='delivery'?r.elapsed+1e-9<cfg.delivery:r.p.distanceTo(center(b))>cfg.radius)continue
-  b.recall=null;b.capture=b.stun=b.down=b.hit=b.inv=b.guard=b.vy=0;b.push.setScalar(0)
+  b.recall=null;clearReaction(b);b.hit=b.guard=b.guardCD=b.vy=0;b.push.setScalar(0)
   changeForm(b,r.form);wave(center(b),gold,6);note(b,forms[r.form].name+'合体 · 装填完成',1)
  }
 }
@@ -146,6 +162,7 @@ function deploy(b,t,cmd){
  d.offset=f.multiplyScalar(away?7:5);d.offset.y=2+(i%3)
  d.mode=away?'away':'standby';d.age=0;d.pod.visible=false;d.o.visible=true
  d.o.position.copy(center(b));note(b,away?'浮游 · 包围':'浮游 · 待机')
+ return true
 }
 function firePod(b,t,d){
  fireBolt(b,t,d.o.position,b.spec.moves.pod,center(t),redLock(b,t))

@@ -1,10 +1,25 @@
 // Durations in seconds, distances in world units. A hit is [damage, scaling points, down value, reaction].
+// Provisional timings for this 1v1 ruleset. Input gestures use ms, simulation uses seconds.
 const rules={
  spawn:28,trainingSpawn:5,limit:99,down:5,minScale:.1,combo:1.25,follow:.55,
- clash:{impact:9,drain:27,escape:18,distance:9,stun:.23},
+ input:{tap:265,guard:340,chord:90,primary:65,arc:38,boost:145,reentry:85,slop:9,
+        buffer:.3,natural:.09,charged:.56,motion:.17,history:48,capacity:6},
+ action:{windMin:.045,recover:.065,stopAt:4.2,offset:3.45,body:1.15,sideSpeed:14,
+         verticalSpeed:52,meleePause:.037,downPause:.075,cancelWindow:.22,cancelScale:.85},
+ hurt:{shot:.21,melee:.46,lift:.63,capture:.48,launch:.22,techAfter:.18,
+       prone:.44,forced:.72,earlyRise:.18,rise:.26,protect:.9,techProtect:.2,
+       knockSpeed:30,liftSpeed:14,launchSpeed:9,slamSpeed:19,launchPush:23,meleePush:4,
+       shotPush:2,capturePush:28,captureSpeed:11,friction:3.8},
+ motion:{nd:24,ndTime:.23,step:14,stepTime:.17,stepSpeed:35,tech:12,techSpeed:17,
+         recharge:49,delay:.56,meleeDelay:.12,jumpSpeed:13.6,jumpDrain:30,jumpDelay:.28,
+         fall:23,ceiling:17,land:.105,emptyLand:.32,accel:96,turn:155,
+         guard:12,guardTime:.46,guardDelay:.58,guardCD:.92,recoil:.25},
+ clash:{impact:9,drain:27,escape:18,distance:9,stun:.23,aiEscape:.48},
  pack:{charge:2,speed:45,returnSpeed:14,acceleration:34,radius:1.6,delivery:1,
+       counter:{cost:30,radius:14,hit:[105,25,3,'launch'],recoil:23},
        launch:[173,30,3,'launch'],recall:[75,20,1.5,'launch']},
- orbit:{charge:1.5,seed:50,duration:5,podInterval:.19,standby:6}
+ orbit:{charge:1.5,seed:50,duration:5,podInterval:.19,standby:6,
+        lock:32,drain:.5,dash:1.32,gravity:.52}
 }
 const shot=(name,hit,options={})=>({
  name,hit,wind:.105,recovery:.27,speed:82,range:72,radius:.35,turn:1.15,pitch:2,
@@ -14,12 +29,13 @@ const blade=(name,kind,hits,options={})=>({
  name,kind,hits,active:.065,wind:.205,recovery:.21,interval:.095,reach:16,speed:76,
  radius:3.4,power:1,nd:.045,...options
 })
-const branch=(key,to,front=false)=>({key,to,front,hit:true,window:rules.follow})
-const cancel=(key,to,scale=.85)=>({key,to,scale,hit:false,window:.22})
+const branch=(key,to,front=false)=>({key,to,front,hit:true,open:0,window:rules.follow})
+const cancel=(key,to,scale=rules.action.cancelScale)=>({key,to,scale,hit:false,open:0,window:rules.action.cancelWindow})
 const detach={name:'装备分离',detach:true,interval:0,wind:.085,recovery:0,nd:.085}
 const vulcan=shot('脉冲连射',[4,2,.18],{pool:'round',count:10,interval:.045,speed:97,recovery:.12})
 const missile=shot('双发追踪',[60,28,1.4],{pool:'missile',count:2,speed:48,turn:4,pitch:4,spread:.28,wind:.18})
-const beam=shot('双束照射',[36,8,.65],{count:10,interval:.065,beam:true,stop:true,wind:.29,recovery:.35,radius:1.1})
+// Provisional per-tick values targeting the design's full, unscaled beam totals.
+const beam=shot('双束照射',[43,7,.65],{count:10,interval:.065,beam:true,stop:true,wind:.29,recovery:.35,radius:1.1})
 const rifle=shot('光束步枪',[80,30,2],{pool:'br'})
 const boomerang=shot('回旋刃',[30,12,.8],{pool:'disc',returning:true,speed:57,range:23,radius:.9,turn:2.2})
 const recallSlot=form=>({name:'召回'+({force:'空战',sword:'剑战',blast:'炮战'})[form],summon:form})
@@ -56,12 +72,12 @@ const forms={
    rapid:vulcan,burst:shot('三连射',[75,35,2],{pool:'burst',count:3,interval:.14}),
    n1:blade('双刃斩','cut',[[60,10,1]],{power:1.55}),
    n2:blade('交错斩','burst',[[46,6,.6],[46,6,.6]],{power:1.55}),
-   n3:blade('终斩','finish',[[140,12,3,'down']],{power:1.6}),
+   n3:blade('终斩','finish',[[141,12,3,'down']],{power:1.6}),
    side:blade('侧斩','spin',[[86,16,1.5]],{power:1.45}),
    side2:blade('下斩','back',[[131,15,3,'down']],{power:1.45}),
    front:blade('双刃重压','dive',[[150,25,4,'slam']],{wind:.28,power:1.8}),
-   lift:blade('回旋上挑','rise',[[45,10,.5],[45,10,.5],[105,12,1,'lift']],{power:1.6,boost:10}),
-   slam:blade('追空下砸','dive',[[58,12,3,'slam']],{power:1.7})
+   lift:blade('回旋上挑','rise',[[45,10,.5],[45,10,.5],[111,12,1,'lift']],{power:1.6,boost:10}),
+   slam:blade('追空下砸','dive',[[50,12,3,'slam']],{power:1.7})
   },
   links:{
    n1:[branch('k','n2'),branch('i','lift')],n2:[branch('k','n3'),branch('i','lift')],
@@ -92,7 +108,7 @@ const forms={
   slots:{j:'br',k:'n1',u:'pod',l:'seed',i:'cross',c:'link',h:'assist'},
   moves:{
    br:rifle,link:shot('连结光束',[130,20,5],{speed:128,wind:.17,radius:.69}),
-   full:{...beam,name:'全域齐射',hit:[30,8,.5],radius:1.6},
+   full:{...beam,name:'全域齐射',hit:[25,3,.5],radius:1.6},
    pod:shot('浮游单元',[30,16,1],{pool:'pod',deploy:true,speed:64,turn:2.5}),
    seed:{name:'星燃',seed:true},
    assist:shot('僚机援护',[60,10,.5,'capture'],{pool:'assist',assist:true,wind:.23,speed:52,radius:.95,turn:2.6}),
@@ -111,8 +127,8 @@ const forms={
   ]]))
  }
 }
-function redLock(b,t){return b.p.distanceTo(t.p)<=(b.seed?32:b.spec.lock)}
-function boostCost(b,value){return b.seed?value/2:value}
+function redLock(b,t,move){return b.p.distanceTo(t.p)<=(b.seed?rules.orbit.lock:move?.lock??b.spec.lock)}
+function boostCost(b,value){return b.seed?value*rules.orbit.drain:value}
 function fillPools(b){
  b.pools={}
  for(const [key,[max,reload]] of Object.entries(b.spec.pools))b.pools[key]={max,n:max,reload,elapsed:0}

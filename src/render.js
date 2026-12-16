@@ -32,13 +32,14 @@ function camera(dt){
  const point=b.clone().project(C),lock=$('lock'),diam=clamp(innerHeight*6.6/b.distanceTo(C.position),41,innerHeight*.39)
  lock.style.left=(50+point.x*50)+'%';lock.style.top=(50-point.y*50)+'%';lock.style.width=lock.style.height=diam+'px'
  lock.classList.toggle('green',!redLock(P,E));lock.firstElementChild.style.opacity=E.down?.4:.85
- const s=E.down?'倒地':Math.round(P.p.distanceTo(E.p))+' m'
+ const s=E.down?(E.forced?'强制倒地':'倒地'):E.inv?'保护':Math.round(P.p.distanceTo(E.p))+' m'
  if(lock.lastElementChild.textContent!==s)lock.lastElementChild.textContent=s
 }
 function drawBattle(dt){
  for(let b of bots){
   const a=b.attack
-  b.pose({time:combatTime,dt,move:b.walk,strafe:b.strafe,air:b.p.y>.25,guard:b.guard>0,boost:!!(b.dash||b.step),mode:b.form==='sword'?2:b.form==='force'?1:0,split:Math.sin(Math.PI*b.split/.46),fire:b.fire/.21,hit:b.hit/.19,down:b.down/.83,kind:a?.kind||'',phase:a?.phase||0,special:b.seed?.5:0,side:b.side})
+  const down=b.reaction==='rising'?b.stun/rules.hurt.rise/3.7:b.down
+  b.pose({time:combatTime,dt,move:b.walk,strafe:b.strafe,air:b.p.y>.25,guard:b.guard>0,boost:!!(b.dash||b.step),mode:b.form==='sword'?2:b.form==='force'?1:0,split:Math.sin(Math.PI*b.split/.46),fire:b.fire/.21,hit:b.hit/.19,down,kind:a?.kind||'',phase:a?.phase||0,special:b.seed?.5:0,side:b.side})
   if(!freeze&&!clash&&state==='play')bladePath(b)
   if(b.jet?.visible)b.jet.rotation.z=-b.strafe*.64
  }
@@ -46,6 +47,7 @@ function drawBattle(dt){
 }
 function frame(){
  const elapsed=clock.getDelta(),dt=Math.min(.095,elapsed)
+ if(rotationBlocked){requestAnimationFrame(frame);return}
  age+=dt
  if(state==='menu')hangar(dt)
  else if(state==='ready'){
