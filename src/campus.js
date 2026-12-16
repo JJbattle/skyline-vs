@@ -245,3 +245,8 @@ const campusFrame = (() => {
     for(const stand of stands)stand.visible=!playerOrNullVector3 || C.position.z<57
   }
 })()
+// Expanded world bounds for the grandstand and clock tower, including equipment clearance.
+const campusBounds=[
+ new T.Box3(new V(-42,0,57),new V(42,12,72)),
+ new T.Box3(new V(-12,0,-91),new V(12,29,-67))
+]

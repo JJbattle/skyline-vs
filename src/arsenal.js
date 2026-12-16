@@ -1,0 +1,130 @@
+// Durations in seconds, distances in world units. A hit is [damage, scaling points, down value, reaction].
+const rules={
+ spawn:28,trainingSpawn:5,limit:99,down:5,minScale:.1,combo:1.25,follow:.55,
+ clash:{impact:9,drain:27,escape:18,distance:9,stun:.23},
+ pack:{charge:2,speed:45,returnSpeed:14,acceleration:34,radius:1.6,delivery:1,
+       launch:[173,30,3,'launch'],recall:[75,20,1.5,'launch']},
+ orbit:{charge:1.5,seed:50,duration:5,podInterval:.19,standby:6}
+}
+const shot=(name,hit,options={})=>({
+ name,hit,wind:.105,recovery:.27,speed:82,range:72,radius:.35,turn:1.15,pitch:2,
+ count:1,interval:0,nd:.035,...options
+})
+const blade=(name,kind,hits,options={})=>({
+ name,kind,hits,active:.065,wind:.205,recovery:.21,interval:.095,reach:16,speed:76,
+ radius:3.4,power:1,nd:.045,...options
+})
+const branch=(key,to,front=false)=>({key,to,front,hit:true,window:rules.follow})
+const cancel=(key,to,scale=.85)=>({key,to,scale,hit:false,window:.22})
+const detach={name:'装备分离',detach:true,interval:0,wind:.085,recovery:0,nd:.085}
+const vulcan=shot('脉冲连射',[4,2,.18],{pool:'round',count:10,interval:.045,speed:97,recovery:.12})
+const missile=shot('双发追踪',[60,28,1.4],{pool:'missile',count:2,speed:48,turn:4,pitch:4,spread:.28,wind:.18})
+const beam=shot('双束照射',[36,8,.65],{count:10,interval:.065,beam:true,stop:true,wind:.29,recovery:.35,radius:1.1})
+const rifle=shot('光束步枪',[80,30,2],{pool:'br'})
+const boomerang=shot('回旋刃',[30,12,.8],{pool:'disc',returning:true,speed:57,range:23,radius:.9,turn:2.2})
+const recallSlot=form=>({name:'召回'+({force:'空战',sword:'剑战',blast:'炮战'})[form],summon:form})
+// Each pool is [capacity, seconds per round]. Zero interval means no refill.
+const forms={
+ force:{
+  name:'空战',lock:38,move:12,dash:49,gravity:36,charge:{j:rules.pack.charge},
+  pools:{br:[10,3],disc:[1,3]},
+  slots:{j:'br',k:'n1',u:'reflect',l:'split',i:'arc',c:'detach'},
+  moves:{
+   br:rifle,detach,
+   reflect:shot('折光盾',[50,15,1],{pool:'br',reflect:true,count:2,interval:.14,wind:.16}),
+   split:shot('错身射击',[80,25,2],{pool:'br',split:true,wind:.19}),
+   arc:boomerang,
+   n1:blade('横斩','cut',[[55,15,1.2]]),
+   n2:blade('返刃','back',[[64,12,1]]),
+   n3:blade('裂空','finish',[[98,15,3,'down']]),
+   side:blade('回旋斩','spin',[[61,16,1.3]]),
+   front:blade('突进','thrust',[[70,18,1.5]],{reach:21,speed:92}),
+   back:blade('挑空','rise',[[57,12,1,'lift']])
+  },
+  links:{
+   br:[cancel('u','reflect'),cancel('l','split')],
+   n1:[branch('k','n2')],side:[branch('k','n2')],back:[branch('k','n2')],
+   front:[branch('k','n2')],n2:[branch('k','n3')]
+  }
+ },
+ sword:{
+  name:'剑战',lock:31,move:11.8,dash:48,gravity:38,charge:{j:rules.pack.charge},
+  pools:{disc:[2,2.5],round:[60,.14],burst:[3,2]},
+  slots:{j:'twin',k:'n1',u:'rapid',l:'burst',i:'lift',c:'detach'},
+  moves:{
+   detach,twin:{...boomerang,name:'双回旋刃',count:2,spread:.18,hit:[25,12,.8]},
+   rapid:vulcan,burst:shot('三连射',[75,35,2],{pool:'burst',count:3,interval:.14}),
+   n1:blade('双刃斩','cut',[[60,10,1]],{power:1.55}),
+   n2:blade('交错斩','burst',[[46,6,.6],[46,6,.6]],{power:1.55}),
+   n3:blade('终斩','finish',[[140,12,3,'down']],{power:1.6}),
+   side:blade('侧斩','spin',[[86,16,1.5]],{power:1.45}),
+   side2:blade('下斩','back',[[131,15,3,'down']],{power:1.45}),
+   front:blade('双刃重压','dive',[[150,25,4,'slam']],{wind:.28,power:1.8}),
+   lift:blade('回旋上挑','rise',[[45,10,.5],[45,10,.5],[105,12,1,'lift']],{power:1.6,boost:10}),
+   slam:blade('追空下砸','dive',[[58,12,3,'slam']],{power:1.7})
+  },
+  links:{
+   n1:[branch('k','n2'),branch('i','lift')],n2:[branch('k','n3'),branch('i','lift')],
+   lift:[branch('k','slam',true),branch('i','slam',true)],side:[branch('k','side2')]
+  }
+ },
+ blast:{
+  name:'炮战',lock:44,move:8,dash:38,gravity:42,charge:{j:rules.pack.charge,k:1.9},
+  pools:{heavy:[6,3.6],missile:[16,.85],lance:[1,4]},
+  slots:{j:'heavy',k:'pair',u:'salvo',l:'lance',i:'pierce',c:'detach',v:'stream'},
+  moves:{
+   detach,heavy:shot('双联重炮',[112,30,2.5],{pool:'heavy',count:2,wind:.265,stop:true,recovery:.46,radius:.7}),
+   pair:missile,salvo:{...missile,name:'八连齐射',count:8,interval:.065,stop:true,hit:[60,42,1.4]},
+   lance:shot('掷光矛',[40,10,1],{pool:'lance',speed:106,wind:.09}),
+   pierce:blade('光矛突刺','thrust',[[80,16,1],[87,15,1]],{power:1.25,reach:20}),
+   pierce2:blade('连续突刺','thrust',[[79,15,3,'launch']],{power:1.35}),
+   stream:beam
+  },links:{pierce:[branch('i','pierce2')]}
+ },
+ core:{
+  name:'核心',lock:25,move:16,dash:54,gravity:19,charge:{},pools:{round:[60,.1]},
+  slots:{j:'rapid',i:'force',u:'force',o:'sword',l:'blast'},
+  moves:{rapid:vulcan,force:recallSlot('force'),sword:recallSlot('sword'),blast:recallSlot('blast')},links:{}
+ },
+ orbit:{
+  name:'游击',lock:48,move:13,dash:52,gravity:27,charge:{j:rules.orbit.charge},
+  pools:{br:[10,3],pod:[10,6],assist:[5,0]},
+  slots:{j:'br',k:'n1',u:'pod',l:'seed',i:'cross',c:'link',h:'assist'},
+  moves:{
+   br:rifle,link:shot('连结光束',[130,20,5],{speed:128,wind:.17,radius:.69}),
+   full:{...beam,name:'全域齐射',hit:[30,8,.5],radius:1.6},
+   pod:shot('浮游单元',[30,16,1],{pool:'pod',deploy:true,speed:64,turn:2.5}),
+   seed:{name:'星燃',seed:true},
+   assist:shot('僚机援护',[60,10,.5,'capture'],{pool:'assist',assist:true,wind:.23,speed:52,radius:.95,turn:2.6}),
+   n1:blade('横斩','cut',[[40,16,1.7]]),
+   n2:blade('返刃','back',[[40,10,.3]]),
+   n3:blade('挑斩','rise',[[60,10,1,'lift']]),
+   n4:blade('终斩','finish',[[90,10,1,'down']]),
+   side:blade('绕斩','spin',[[40,16,1.7]]),
+   side2:blade('双刃重斩','burst',[[40,10,.3],[70,10,1,'slam']]),
+   forward:blade('四连突击','thrust',[[25,5,.25],[25,5,.25],[25,5,.5],[50,5,.5,'down']]),
+   bd:blade('推进双刺','thrust',[[50,16,1.7],[70,10,.3,'slam']],{reach:26,wind:.25,speed:110}),
+   cross:blade('穿身斩','burst',[[30,16,1.7],[70,10,.8,'launch']],{wind:.29,reach:21,boost:15,power:1.2})
+  },
+  links:Object.fromEntries(['n1','n2','n3','side'].map((key,n)=>[key,[
+   branch('k','forward',true),branch('k',['n2','n3','n4','side2'][n])
+  ]]))
+ }
+}
+function redLock(b,t){return b.p.distanceTo(t.p)<=(b.seed?32:b.spec.lock)}
+function boostCost(b,value){return b.seed?value/2:value}
+function fillPools(b){
+ b.pools={}
+ for(const [key,[max,reload]] of Object.entries(b.spec.pools))b.pools[key]={max,n:max,reload,elapsed:0}
+}
+function updateResources(b,dt){
+ for(const p of Object.values(b.pools)){
+  if(p.n===p.max||!p.reload)continue
+  p.elapsed+=dt
+  while(p.elapsed+1e-9>=p.reload&&p.n<p.max){p.elapsed-=p.reload;p.n++}
+  if(p.n===p.max)p.elapsed=0
+ }
+ if(!b.id)return
+ if(b.seed)b.seed=Math.max(0,b.seed-dt)
+ else b.gauge=Math.min(rules.orbit.seed,b.gauge+dt)
+}

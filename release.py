@@ -4,7 +4,7 @@ from zipfile import ZipFile, ZIP_DEFLATED
 root = Path(__file__).resolve().parent
 def read(name):
     return (root/'src'/name).read_text(encoding='utf-8')
-modules = ['engine', 'campus', 'models', 'skyline-ui', 'battle', 'input', 'render']
+modules = ['engine', 'campus', 'models', 'arsenal', 'skyline-ui', 'equipment', 'battle', 'input', 'render']
 js = '\n;\n'.join(read(m+'.js') for m in modules)
 lib = '/*'+read('license')+'*/\n'+read('three.js')+'\n'
 html = read('sky.html').replace('/*LIB*/',lib).replace('/*GAME*/',js)

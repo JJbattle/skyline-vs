@@ -203,7 +203,7 @@ for(let s of [-1,1]){
   f(1.53*s,-.69,-.63,.18,2.32,.53,A,s*.86,.35,2.75)
  }else{
   f(.96*s,.11,-.2,.31,2.31,.42,Y,-s*1.38,-.17,.64)
-  for(let k=0;k<3;k++){
+  for(let k=0;k<4;k++){
    let pod=group(pack);pods.push(pod)
    const v=part(pod)
    v(0,0,0,.69,2.57,.42,H,0,-.12,.32)
@@ -228,7 +228,7 @@ const tip=group(blades[0],0,0,3.91),muzzle=group(elbows[0],0,-1.69,.17)
 const joints=[torso,head,...arms,...elbows]
 const previous=joints.map(j=>j.quaternion.clone())
 let lastKind=''
-function pose({time=0,dt=0,menu=false,selected=false,move=0,strafe=0,air=false,guard=false,boost=false,mode=0,fire=0,hit=0,down=0,kind='',phase=0,special=0,side=1}={}){
+function pose({time=0,dt=0,menu=false,selected=false,move=0,strafe=0,air=false,guard=false,boost=false,mode=0,split=0,fire=0,hit=0,down=0,kind='',phase=0,special=0,side=1}={}){
  if(kind!==lastKind&&kind)joints.forEach((j,i)=>previous[i].copy(j.quaternion))
  lastKind=kind
  const sin=Math.sin,PI=Math.PI,flap=sin(time*2.25),run=Math.min(1,Math.hypot(move,strafe)),stride=sin(time*12)*run
@@ -245,6 +245,7 @@ function pose({time=0,dt=0,menu=false,selected=false,move=0,strafe=0,air=false,g
   (spin?side*PI*2*turn:(cut||back||burst)?(back?-1:1)*arc*1.19*atk:thrust?.31*atk:lock*.21)+.11*stride+(menu?(id?-.21:.23):0),
   (cut?.24:back?-.27:rise?.31:finish?-.11:0)*atk)
  head.rotation.set(-body.rotation.x*.48+(menu?.12:0),spin?0:-torso.rotation.y*.67,-torso.rotation.z*.52)
+ torso.position.y=split*1.45
  pack.rotation.z=0
  for(let j=0;j<2;j++){
   const s=j?1:-1,l=legs[j],k=knees[j],f=feet[j],a=arms[j],e=elbows[j]
@@ -269,7 +270,7 @@ function pose({time=0,dt=0,menu=false,selected=false,move=0,strafe=0,air=false,g
   }
   if(!j&&lock){ax-=1.2*lock;ay+=.15*lock;ex-=.17*lock}
   if(j&&lock&&id){az+=.42*lock;ex-=.59*lock}
-  if(kind&&(!j||burst||spin)){
+  if(kind&&(!j||burst||spin||mode===2)){
    const handSide=j?-1:1
    const aim=(finish?-1.48+1.32*arc:rise?-1.31-1.28*arc:dive?-1.08+.94*arc:thrust?-1.43:-1.33+.22*arc)
    ax+=(aim-ax)*atk
@@ -282,7 +283,7 @@ function pose({time=0,dt=0,menu=false,selected=false,move=0,strafe=0,air=false,g
   a.rotation.set(ax+stun*.21,ay,az,'YZX')
   e.rotation.x=ex
   const blade=blades[j]
-  blade.visible=!!kind&&(!j||spin||burst||(id&&back))
+  blade.visible=!!kind&&(!j||spin||burst||mode===2||(id&&back))
   blade.rotation.x=1.57+(thrust?-.37:-.09)
   blade.scale.z=.2+.82*atk
   wings[j].rotation.z=s*(-wingsOut*.72+.05*flap-(menu&&!id?.07:0)+(boost?-.15:0)+(!id?.12*sin(PI*special):0))
@@ -292,8 +293,8 @@ function pose({time=0,dt=0,menu=false,selected=false,move=0,strafe=0,air=false,g
   jets[j].rotation.x=boost?.84:.85
   if(id){
    const out=Math.max(0,Math.min(1,4*special,(1-special)*6))
-   for(let n=0;n<3;n++){
-    const pod=pods[j*3+n],angle=n*.91-.94+sin(time*1.36+n*.3)*.063
+   for(let n=0;n<4;n++){
+    const pod=pods[j*4+n],angle=n*.68-1.02+sin(time*1.36+n*.3)*.063
     const dst=2.78+.11*flap+out*1.58+(spin||burst?.6*atk:0)
     pod.position.set(s*(.76+dst*Math.cos(angle)),dst*Math.sin(angle),-.55+out*(3.6+sin(time*6+n*.4)))
     pod.rotation.set(-.19+out*1.79,s*out*-.2,s*(-1.52+angle)*(1-out))

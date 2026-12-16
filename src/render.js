@@ -28,31 +28,43 @@ function camera(dt){
  if(shake>0){target.y+=shake*(Math.random()-.5);target.x+=shake*(Math.random()-.5)}
  lens((vertical?64:50)+(P.dash?4:0),0,vertical?.102:.031)
  C.lookAt(target);C.updateMatrixWorld()
- if(state!=='play')return
+ if(!$('lock'))return
  const point=b.clone().project(C),lock=$('lock'),diam=clamp(innerHeight*6.6/b.distanceTo(C.position),41,innerHeight*.39)
  lock.style.left=(50+point.x*50)+'%';lock.style.top=(50-point.y*50)+'%';lock.style.width=lock.style.height=diam+'px'
- lock.classList.toggle('near',dist<=16);lock.firstElementChild.style.opacity=E.down?.4:.85
+ lock.classList.toggle('green',!redLock(P,E));lock.firstElementChild.style.opacity=E.down?.4:.85
  const s=E.down?'倒地':Math.round(P.p.distanceTo(E.p))+' m'
  if(lock.lastElementChild.textContent!==s)lock.lastElementChild.textContent=s
 }
 function drawBattle(dt){
  for(let b of bots){
   const a=b.attack
-  b.pose({time:combatTime,dt,move:b.walk,strafe:b.strafe,air:b.p.y>.25,guard:b.guard>0,boost:!!(b.dash||b.step),mode:b.mode,fire:b.fire/.21,hit:b.hit/.19,down:b.down/.83,kind:a?.kind||'',phase:a?.phase||0,special:b.id?Math.max(0,(b.special-5)/2):b.special/.72,side:b.side})
-  if(!freeze)bladePath(b)
+  b.pose({time:combatTime,dt,move:b.walk,strafe:b.strafe,air:b.p.y>.25,guard:b.guard>0,boost:!!(b.dash||b.step),mode:b.form==='sword'?2:b.form==='force'?1:0,split:Math.sin(Math.PI*b.split/.46),fire:b.fire/.21,hit:b.hit/.19,down:b.down/.83,kind:a?.kind||'',phase:a?.phase||0,special:b.seed?.5:0,side:b.side})
+  if(!freeze&&!clash&&state==='play')bladePath(b)
+  if(b.jet?.visible)b.jet.rotation.z=-b.strafe*.64
  }
- camera(dt);if(state==='play')drawHud()
+ camera(dt);drawHud()
 }
 function frame(){
- let dt=Math.min(.095,clock.getDelta())
+ const elapsed=clock.getDelta(),dt=Math.min(.095,elapsed)
  age+=dt
  if(state==='menu')hangar(dt)
- else if(state==='play'){
-  let delta=dt
-  while(delta>.000001&&state==='play'){const step=Math.min(delta,1/90);simulate(step);delta-=step;if(!freeze)combatTime+=step}
+ else if(state==='ready'){
+  const prev=Math.ceil(countdown)
+  countdown=Math.max(0,countdown-elapsed)
+  if(prev!==Math.ceil(countdown))beep(countdown?490:750,countdown?370:1250,.15)
+  if(!countdown){resetInput();state='play'}
   drawBattle(dt)
+ }else if(state==='play'){
+  let delta=dt
+  while(delta>.000001&&state==='play'){
+   const step=Math.min(delta,1/90);simulate(step);delta-=step
+  }
+  drawBattle(dt)
+ }else if(state==='finish'){
+  outro-=elapsed;updateEffects(dt);drawBattle(dt)
+  if(outro<=0){state='end';modal(false)}
  }
- if(state==='menu'||state==='play'||refresh){
+ if(['menu','ready','play','finish'].includes(state)||refresh){
   campusFrame(age,state==='menu'?null:P.p);R.render(S,C);refresh=false
  }
  requestAnimationFrame(frame)
