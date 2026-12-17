@@ -1,7 +1,15 @@
 const axis=new V(0,1,0),clamp=T.MathUtils.clamp,zero=()=>new V()
 const center=b=>b.p.clone().addScaledVector(axis,b.down?1.5:3.2)
 let fx=[],shots=[],freeze=0,shake=0,matchAge=0,combatTime=0
-let clash=null,countdown=0,outro=0
+let clash=null,countdown=0,outro=0,restartIn=0
+const practiceOptions={playerAI:false,enemyAI:false,debug:false}
+function controller(b){
+ if(b===P)return training&&practiceOptions.playerAI?'ai':'player'
+ return training&&!practiceOptions.enemyAI?'dummy':'ai'
+}
+function playerActive(){
+ return state==='play'&&!rotationBlocked&&!restartIn&&controller(P)==='player'
+}
 function clearFx(){
  for(let a of [...fx,...shots])dispose(a)
  shots=[];fx=[];shake=freeze=0;clash=null
@@ -35,7 +43,7 @@ function bladePath(b){
 }
 function init(b,z){
  Object.assign(b,{hp:600,maxBP:b.id?125:100,guard:0,guardCD:0,fire:0,hit:0,vy:0,
-  pending:[],history:[],serial:0,groundSpeed:zero(),airborne:false,
+  pending:[],history:[],serial:0,groundSpeed:zero(),airborne:false,recharging:false,
   chainTime:0,hits:0,sum:0,bestHit:0,bestDmg:0,cancels:0,scale:1,downValue:0,
   gauge:0,seed:0,podWait:0,epoch:0,message:0,label:'',vector:zero(),push:zero(),
   walk:0,strafe:0,velocity:zero(),side:1,think:0,plan:0,jump:0,aiFire:0,prevTip:null,lockBP:0,aiChange:8,aiCharge:0})
@@ -45,7 +53,7 @@ function init(b,z){
 }
 function start(practice=false){
  resetInput();clearFx();audio();beep(210,810,.32);training=practice
- P=bots[pick];E=bots[1-pick];matchAge=combatTime=outro=0;time=rules.limit
+ P=bots[pick];E=bots[1-pick];matchAge=combatTime=outro=restartIn=0;time=rules.limit
  countdown=practice?0:3;state=practice?'play':'ready'
  requestLandscape()
  const z=practice?rules.trainingSpawn:rules.spawn
@@ -324,8 +332,11 @@ function tickClash(dt){
  clash.age+=dt
  if(dt){
   if(Math.floor(clash.age*9)!==Math.floor((clash.age-dt)*9))spark(center(P).lerp(center(E),.5),gold,4)
-  controls()
-  if(!training&&clash.age>cfg.aiEscape&&E.energy>=cfg.escape&&E.energy<P.energy)submit(E,'shift')
+  if(controller(P)==='player')controls()
+  for(const b of bots){
+   const t=b===P?E:P
+   if(controller(b)==='ai'&&clash.age>cfg.aiEscape&&b.energy>=cfg.escape&&b.energy<t.energy)submit(b,'shift')
+  }
  }
  for(const b of bots){
   const t=b===P?E:P
@@ -383,7 +394,6 @@ function boost(b,cmd,f,right){
  return step?'step':'dash'
 }
 function aiInput(b,t,dt,d){
- if(training)return {x:0,z:0}
  if(!b.think){
   b.think=.45+Math.random()*.6;b.side=Math.random()<.5?1:-1;b.plan=Math.random()
   b.jump=(t.p.y>5||Math.random()<.19)?.48:0
@@ -413,6 +423,7 @@ function aiInput(b,t,dt,d){
  return {x,z,up:b.jump>0}
 }
 function tickTimers(b,dt){
+ b.recharging=false
  for(const key of ['guard','guardCD','fire','hit','landing','step','dash','message','lockBP','chainTime','aiFire','jump','think','aiChange','podWait','split'])
   b[key]=Math.max(0,b[key]-dt)
  if(b.link){
@@ -428,7 +439,8 @@ function run(b,t,dt){
  const f=t.p.clone().sub(b.p);f.y=0;const dist=f.length()
  if(dist<.001)f.z=b===P?-1:1
  f.normalize();const right=new V(-f.z,0,f.x)
- const {x,z,up}=b===P?controls():aiInput(b,t,dt,dist)
+ const role=controller(b)
+ const {x,z,up}=role==='player'?controls():role==='ai'?aiInput(b,t,dt,dist):{x:0,z:0}
  processInputs(b,t,f,right)
  const m=rules.motion,seed=rules.orbit
  const free=!b.reaction&&!b.guard&&!b.landing
@@ -454,7 +466,10 @@ function run(b,t,dt){
   b.energy=Math.max(0,b.energy-boostCost(b,dt*m.jumpDrain));b.lockBP=m.jumpDelay
  }else if(!boosting&&!b.capture){
   b.vy=Math.max(-m.fall,b.vy-b.spec.gravity*(b.seed?seed.gravity:1)*dt)
-  if(free&&!b.lockBP&&!b.attack&&!b.airborne&&b.p.y<=0)b.energy=Math.min(b.maxBP,b.energy+(b.spec.recharge??m.recharge)*dt)
+  if(free&&!b.lockBP&&!b.attack&&!b.airborne&&b.p.y<=0){
+   b.recharging=b.energy<b.maxBP
+   b.energy=Math.min(b.maxBP,b.energy+(b.spec.recharge??m.recharge)*dt)
+  }
  }
  b.p.y=clamp(b.p.y+b.vy*dt,0,m.ceiling)
  if(b.p.y<=0){
@@ -486,6 +501,11 @@ function updateEffects(dt){
  fx=fx.filter(a=>a.ttl>0);shake=Math.max(0,shake-dt*1.5)
 }
 function simulate(dt){
+ if(restartIn){
+  restartIn=Math.max(0,restartIn-dt)
+  if(restartIn<1e-8)start(true)
+  return
+ }
  if(freeze>0){freeze=Math.max(0,freeze-dt);return}
  combatTime+=dt;matchAge+=dt;time=Math.max(0,rules.limit-matchAge)
  tickTimers(P,dt);tickTimers(E,dt)
@@ -501,7 +521,9 @@ function simulate(dt){
  updatePacks(cinder,orbit,dt)
  updateEffects(dt)
  if(training){
-  if(!E.chainTime&&E.hp<600){
+  if(controller(E)==='ai'&&(!P.hp||!E.hp)){
+   resetInput();restartIn=rules.trainingRestart;touch.style.display='none';$('keys').hidden=true
+  }else if(controller(E)==='dummy'&&!E.chainTime&&E.hp<600){
    E.hp=600
    if(P.p.distanceTo(E.p)>24)E.p.copy(P.p).addScaledVector(camDir,10)
   }

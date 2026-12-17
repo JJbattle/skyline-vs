@@ -7,6 +7,7 @@ from threading import Thread
 from zipfile import ZipFile
 from playwright.sync_api import sync_playwright
 from mobile import mobile_checks
+from training import training_checks
 
 root = Path(__file__).resolve().parents[1]
 with ZipFile(root / 'skyline.zip') as archive:
@@ -62,6 +63,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, dir
     print('WebGL, pause, countdown, time up and rematch passed')
     page.evaluate('menu()')
     mobile_checks(page)
+    training_checks(page)
     assert not errors, errors
     browser.close()
     server.shutdown()

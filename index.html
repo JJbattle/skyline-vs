@@ -26,8 +26,8 @@ body{margin:0;background:#09192d;color:var(--w);font:700 16px Arial,"Microsoft Y
 #hud{position:fixed;inset:0;pointer-events:none;font-variant-numeric:tabular-nums;text-shadow:0 2px 4px #08182f}.health{position:absolute;left:var(--x);right:max(4.4vw,env(safe-area-inset-right));top:max(2.7vh,env(safe-area-inset-top));display:flex;gap:1vw;align-items:flex-start}.life{flex:1;background:linear-gradient(110deg,#06142bf2,#09162ca6);padding:7px 15px 10px;transform:skew(-9deg);border-bottom:1px solid #b7e8ff55}.life:last-child{transform:skew(9deg)}.life:last-child .row{flex-direction:row-reverse}.life:last-child .track{direction:rtl}.life .row{gap:8px;font-size:clamp(13px,1.4vw,21px)}.life strong{margin-left:auto;font-style:italic;font-size:1.28em}.life:last-child strong{margin-right:auto;margin-left:0}.life .code{color:var(--col)}.track{background:#061523aa;height:clamp(7px,1.34vh,15px);margin-top:4px;position:relative;overflow:hidden}.track b,.track i{height:100%;display:block;background:var(--col);width:100%;position:absolute}.track b{background:#ffdc66;transition:width .45s ease-out}.track i{border-top:2px solid #ffffff80}.track:after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 9.7%,#04112499 9.7% 10%)}
 #pause{min-width:75px;display:flex;gap:7px;color:white;background:#081932dc;padding:6px 12px;border-radius:5px;border:1px solid #99ccdd55;font:bold italic clamp(21px,2.56vw,42px) Arial}#pause svg{width:14px;height:14px}
 #lock{position:absolute;transform:translate(-50%,-50%);color:#ff4e42;text-align:center;filter:drop-shadow(0 1px 1px #162139bb)}#lock svg{display:block;width:100%;height:100%}#lock small{position:absolute;left:50%;transform:translateX(-50%);color:#fff;background:#101b2a9e;padding:3px 8px;font-size:12px;white-space:nowrap;border-radius:4px}#lock.green{color:#68ff99}
-#feedback{position:absolute;top:21%;left:var(--x);font-size:clamp(18px,2.6vw,40px);font-style:italic;font-weight:1000;color:white}#feedback b{font-size:1.5em;color:#ffdb59}#feedback small{display:block;font-size:.52em;margin-top:3px}#callout{position:absolute;top:22%;left:50%;transform:translateX(-50%) skew(-9deg);font-weight:1000;font-size:clamp(18px,3vw,48px);color:#fff;white-space:nowrap;text-shadow:0 0 10px #0f3167,0 2px 2px #071526}#impact{position:absolute;inset:0;box-shadow:inset 0 0 100px 8px #ff3737;opacity:0}#meters{position:absolute;bottom:var(--bt);left:var(--x);width:clamp(200px,23vw,368px);background:#07162ad9;border-left:4px solid var(--c);padding:10px 15px;font-size:14px}#meters .track{--col:var(--c);height:8px;margin:6px 0}#move{color:var(--y);font-size:14px}#move:empty{display:none}#keys{position:absolute;right:var(--x);bottom:var(--bt);display:grid;grid-template-columns:repeat(2,1fr);gap:5px}#keys span{background:#0a1d35d9;padding:6px 10px;border-radius:3px;font-size:13px}kbd{color:var(--c);font:800 14px monospace}
-#touch{display:none;--pad:clamp(41px,13.1vmin,88px);--floor:max(5vh,calc(env(safe-area-inset-bottom) + 8px))}#stick{position:absolute;width:calc(2.62 * var(--pad));height:calc(2.62 * var(--pad));border:2px solid #ffffffa1;border-radius:50%;bottom:var(--floor);left:max(4vw,calc(env(safe-area-inset-left) + 10px));background:radial-gradient(#0c233a44 38%,#0a193570 40%,#11284277 68%,#f5ffff66 69%);box-shadow:0 0 12px #113a534d;display:grid;place-items:center}#stick:before,#stick:after{content:'';position:absolute;width:100%;height:1px;background:#ccedff80}#stick:after{transform:rotate(90deg)}#nub{border:2px solid #dcffffaa;background:#244869ed;box-shadow:inset 0 0 15px #abffff55,0 4px 14px #0e1b3555;width:45%;height:45%;border-radius:50%;z-index:1}
+#feedback{position:absolute;top:21%;left:var(--x);font-size:clamp(18px,2.6vw,40px);font-style:italic;font-weight:1000;color:white}#feedback b{font-size:1.5em;color:#ffdb59}#feedback small{display:block;font-size:.52em;margin-top:3px}#callout{position:absolute;top:22%;left:50%;transform:translateX(-50%) skew(-9deg);font-weight:1000;font-size:clamp(18px,3vw,48px);color:#fff;white-space:nowrap;text-shadow:0 0 10px #0f3167,0 2px 2px #071526}#impact{position:absolute;inset:0;box-shadow:inset 0 0 100px 8px #ff3737;opacity:0}#meters{position:absolute;bottom:var(--bt);left:var(--x);width:clamp(200px,23vw,368px);background:#07162ad9;border-left:4px solid var(--c);padding:10px 15px;font-size:14px}#move{color:var(--y);font-size:14px}#move:empty{display:none}#keys{position:absolute;right:var(--x);bottom:var(--bt);display:grid;grid-template-columns:repeat(2,1fr);gap:5px}#keys span{background:#0a1d35d9;padding:6px 10px;border-radius:3px;font-size:13px}kbd{color:var(--c);font:800 14px monospace}
+#touch{display:none}#touch,#hud{--pad:clamp(41px,13.1vmin,88px);--floor:max(5vh,calc(env(safe-area-inset-bottom) + 8px))}#stick{position:absolute;width:calc(2.62 * var(--pad));height:calc(2.62 * var(--pad));border:2px solid #ffffffa1;border-radius:50%;bottom:var(--floor);left:max(4vw,calc(env(safe-area-inset-left) + 10px));background:radial-gradient(#0c233a44 38%,#0a193570 40%,#11284277 68%,#f5ffff66 69%);box-shadow:0 0 12px #113a534d;display:grid;place-items:center}#stick:before,#stick:after{content:'';position:absolute;width:100%;height:1px;background:#ccedff80}#stick:after{transform:rotate(90deg)}#nub{border:2px solid #dcffffaa;background:#244869ed;box-shadow:inset 0 0 15px #abffff55,0 4px 14px #0e1b3555;width:45%;height:45%;border-radius:50%;z-index:1}
 #buttons{position:absolute;right:max(3vw,calc(env(safe-area-inset-right) + 10px));bottom:var(--floor);width:calc(4.12 * var(--pad));height:calc(3 * var(--pad))}
 #buttons .slot-key{position:absolute;border-radius:50%;width:var(--pad);height:var(--pad);pointer-events:auto}
 #buttons .dragging{outline:1px dashed #e0ffff99;background:#06162966}
@@ -36,8 +36,9 @@ body{margin:0;background:#09192d;color:var(--w);font:700 16px Arial,"Microsoft Y
 #buttons button.held{pointer-events:none;z-index:2;color:#fff5a2;box-shadow:0 0 13px var(--edge),inset 0 0 12px #fffe}
 #buttons button.held:after{inset:-2px;-webkit-mask:radial-gradient(closest-side,transparent 88%,black 89%)}
 #buttons [data-hit=j]{top:31%;left:51%;width:calc(1.14 * var(--pad));height:calc(1.14 * var(--pad));--edge:#92fffc;--bg:#008594ed}
-#buttons [data-hit=k]{top:10%;left:24%;--edge:#ffd6b1;--bg:#cd4b22f2}
-#buttons [data-hit=space]{bottom:10%;left:24%;--edge:#c5daff;--bg:#385c9cef}
+/* Leave clear paths from the shot button to both left brackets. */
+#buttons [data-hit=k]{top:3%;left:31%;--edge:#ffd6b1;--bg:#cd4b22f2}
+#buttons [data-hit=space]{bottom:3%;left:31%;--edge:#c5daff;--bg:#385c9cef}
 .arc{position:absolute;top:0;height:100%;width:calc(1.04 * var(--pad));overflow:visible;filter:drop-shadow(0 2px 3px #081837aa)}
 .arc.left{left:0}
 .arc.right{right:0;transform:scaleX(-1)}
@@ -45,7 +46,9 @@ body{margin:0;background:#09192d;color:var(--w);font:700 16px Arial,"Microsoft Y
 .arc use{pointer-events:none;fill:var(--tint);opacity:.85}
 .arc text{pointer-events:none;font:bold 19px system-ui;fill:white;paint-order:stroke;stroke:#0a132c;stroke-width:2px;text-anchor:middle}
 .arc.right text{transform:scaleX(-1) translateX(-104px)}
-.arc .focus{stroke:white;stroke-width:5}
+.arc .focus{stroke:#ffef88;stroke-width:8;fill:#ffe155}
+#buttons .slot-key.focus{outline:3px solid #ffef88;outline-offset:4px;box-shadow:0 0 16px #ffdb46}
+.slot.focus{color:#ffef88;box-shadow:inset 0 0 0 1px #ffef88}
 #loadout{position:absolute;right:var(--x);top:calc(max(2.7vh,env(safe-area-inset-top)) + clamp(59px,5vw,76px));font-size:clamp(11px,1.04vw,17px);width:13em;display:grid;gap:3px}
 .slot{display:flex;align-items:center;gap:.45em;padding:.26em .55em;background:linear-gradient(90deg,#081732a6,#091a32eb);border-right:3px solid var(--tone);position:relative}
 .slot b{color:var(--tone);min-width:2em;font:800 .95em monospace}
@@ -55,9 +58,9 @@ body{margin:0;background:#09192d;color:var(--w);font:700 16px Arial,"Microsoft Y
 #reload{margin-top:3px;color:#b0e3ff}
 #callout.intro{top:35%;font:italic 1000 clamp(40px,8vw,92px) Arial;letter-spacing:.05em;color:#fff59d}
 @media(max-height:550px),(max-width:650px){#loadout{top:calc(max(2.7vh,env(safe-area-inset-top)) + 43px);font-size:10px;gap:2px;width:12.5em}.slot{padding:.15em .42em}}
-body.mobile #keys{display:none}body.mobile #meters{bottom:max(2.5vh,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);font-size:11px;width:clamp(153px,24vw,240px);padding:5px 8px}body.mobile #move{font-size:12px}body.mobile #meters .track{margin:3px 0}body.mobile #meters .minor{font-size:11px}
+body.mobile #keys{display:none}body.mobile #meters{bottom:max(2.5vh,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);font-size:11px;width:clamp(153px,24vw,240px);padding:5px 8px}body.mobile #move{font-size:12px}body.mobile #meters .minor{font-size:11px}
 @media(max-height:550px),(max-width:650px){.health{gap:6px}.life{padding:4px 8px 6px}.life .row{gap:4px}.life .code{font-size:10px}#pause{min-width:48px;padding:4px 5px;gap:3px}#pause svg{width:10px}.track{height:6px;margin-top:1px}#feedback{top:18%}#keys span{padding:2px 6px;font-size:11px}#lock small{font-size:10px}#meters{font-size:11px;padding:5px 9px}.minor{font-size:11px}}
-@media(max-aspect-ratio:1/1){#touch{--pad:clamp(34px,12.3vw,68px);--floor:max(3vh,env(safe-area-inset-bottom))}body.mobile #meters{bottom:calc(max(3vh,env(safe-area-inset-bottom)) + clamp(142px,46vw,240px));width:52vw}#feedback{top:14%}#keys{display:none}.life .code{display:none}#lock small{font-size:11px}}
+@media(max-aspect-ratio:1/1){#touch,#hud{--pad:clamp(34px,12.3vw,68px);--floor:max(3vh,env(safe-area-inset-bottom))}body.mobile #meters{bottom:calc(max(3vh,env(safe-area-inset-bottom)) + clamp(142px,46vw,240px));width:52vw}#feedback{top:14%}#keys{display:none}.life .code{display:none}#lock small{font-size:11px}}
 #feedback em{display:block;width:max-content;margin-top:5px;background:#102139ed;border-left:3px solid var(--c);padding:4px 7px;color:var(--c);font:800 clamp(11px,1vw,16px) system-ui}
 #lock.follow{color:var(--c)}
 #buttons [data-k=k].follow{box-shadow:0 0 0 3px var(--c),0 0 16px #60f8edaa;background:#086366}
@@ -68,7 +71,7 @@ html,body{overscroll-behavior:none;-webkit-touch-callout:none}
 #rotate p{font-size:14px;font-weight:500;color:#c8dbee;line-height:1.8}
 #rotate button{margin-top:12px}
 @media(orientation:landscape){
- #touch{--pad:clamp(40px,min(14.8vh,7.1vw),94px)}
+ #touch,#hud{--pad:clamp(40px,min(14.8vh,7.1vw),94px)}
  #loadout{right:max(4.4vw,env(safe-area-inset-right))}
  body.mobile #meters{width:min(24vw,240px);left:46%;bottom:var(--bt)}
  #callout:not(.intro){top:32%;font-size:clamp(14px,2.2vw,30px)}
@@ -80,9 +83,47 @@ html,body{overscroll-behavior:none;-webkit-touch-callout:none}
  .slot b{min-width:1.8em}
 }
 @media(orientation:landscape) and (max-height:315px){
- #touch{--pad:clamp(34px,14vh,42px)}
+ #touch,#hud{--pad:clamp(34px,14vh,42px)}
  .bio p,.map{display:none}
  .slot{min-height:13px;padding-block:1px}
+}
+/* Same origin and scale as the touch pad, with clearance above the stick. */
+#hud{--gauge-x:max(2.5vw,calc(env(safe-area-inset-left) + 8px));--gauge-w:min(3.4vw,7.5vh);--toolbar-y:calc(max(2.7vh,env(safe-area-inset-top)) + clamp(59px,5vw,76px));--tool-h:clamp(32px,8vh,44px)}
+#keys[hidden]{display:none}
+#boost{--glow:#46f79a;position:absolute;pointer-events:none;left:var(--gauge-x);width:var(--gauge-w);height:29vh;bottom:calc(var(--floor) + 2.62 * var(--pad) + 2vh);border:2px solid #cce8f4;border-radius:4px;background:#06152dea;box-shadow:0 2px 6px #06162ba8}
+#boost i{position:absolute;bottom:0;left:0;width:100%;background:linear-gradient(90deg,#fff4,transparent 30%,#021b3438),var(--glow);box-shadow:inset 0 2px #fff9}
+#boost:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(to top,transparent 0 calc(10% - 1px),#051c3499 calc(10% - 1px) 10%);border:1px solid #06152d}
+#boost:before{content:'BP';position:absolute;bottom:calc(100% + 3px);left:50%;transform:translateX(-50%);padding:1px 4px;background:#06152dd9;font:italic 900 clamp(10px,1.35vw,16px) Arial;border-radius:2px;color:var(--glow)}
+#boost b{display:none}
+#boost[data-state=low]{--glow:#ffda42}
+#boost[data-state=refill]{--glow:#49afff}
+#boost[data-state=overheat]{--glow:#ff5047;border-color:var(--glow);background:#4c1322ed;animation:heat .42s ease-in-out infinite alternate}
+#boost[data-state=overheat] b{display:block;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:white;z-index:1;font:italic 900 clamp(10px,1.65vw,20px) Arial;background:#ce2834;border-radius:3px;padding:4px 2px}
+@keyframes heat{to{border-color:#ffb0a7;box-shadow:0 0 12px 2px #ff342c,inset 0 0 7px #ff342c}}
+#feedback{left:calc(var(--gauge-x) + var(--gauge-w) + 10px)}
+#inputLog{position:absolute;top:var(--toolbar-y);left:calc(var(--gauge-x) + var(--gauge-w) + 8px);font-size:clamp(10px,1.18vw,15px);line-height:1.5;background:#07192deb;color:#f6fdff;border-left:3px solid var(--c);white-space:pre;padding:4px 7px}
+#inputLog:first-line{color:var(--c)}
+#inputLog~#feedback{top:calc(var(--toolbar-y) + clamp(72px,8vw,108px))}
+#trainingTools{position:absolute;top:var(--toolbar-y);right:var(--x);display:flex;gap:5px;z-index:1}
+#trainingTools button{font-size:clamp(12px,1.25vw,18px);height:var(--tool-h);padding:0 .72em;background:#081c34ed;border:1px solid #9ddde58c;border-radius:4px;gap:.34em}
+#trainingTools svg{width:1.25em;height:1.25em;color:var(--c)}
+#trainingTools #leave{background:#421e2bf2;border-color:#ff988cb3}
+#leave svg{color:#ffb9aa}
+#trainingTools button:active{background:#175b7a}
+#trainingTools.exitOnly{top:var(--top);z-index:3;--tool-h:clamp(32px,8vh,44px)}
+#trainingTools.exitOnly #settings{display:none}
+#hud.practice #loadout{top:calc(var(--toolbar-y) + var(--tool-h) + 5px)}
+#practicePanel{z-index:2}
+#practicePanel .sheet{width:min(90vw,390px);padding:clamp(10px,3vh,22px) 18px;max-height:97vh}
+#practicePanel h2{font-size:clamp(17px,4.8vh,26px)}
+#practicePanel .choice{display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px;align-items:center;font-size:14px;margin-top:clamp(6px,2vh,12px)}
+.choice button{height:clamp(32px,9vh,44px);border-radius:4px;background:#29435c;color:#c2daed}
+.choice button[aria-pressed=true]{background:var(--c);color:#041932}
+#practicePanel #apply{width:100%;margin-top:clamp(10px,3.5vh,22px);height:clamp(33px,10vh,46px)}
+@media(max-height:550px),(max-width:650px){#hud{--toolbar-y:calc(max(2.7vh,env(safe-area-inset-top)) + 43px)}}
+@media(orientation:landscape) and (max-width:739px) and (min-height:316px){
+ #loadout{grid-template-columns:1fr;width:12.5em;gap:1px}
+ .slot{min-height:clamp(12px,4vh,16px);line-height:1.05;padding-block:0}
 }
 </style></head>
 <body><main id=ui><div class=shade>机体整备中…</div></main>
@@ -717,8 +758,8 @@ return {base,body,id,legs,arms,pack,pods,shadow,p:base.position,pose,tip,muzzle}
 // Durations in seconds, distances in world units. A hit is [damage, scaling points, down value, reaction].
 // Provisional timings for this 1v1 ruleset. Input gestures use ms, simulation uses seconds.
 const rules={
- spawn:28,trainingSpawn:5,limit:99,down:5,minScale:.1,combo:1.25,follow:.55,
- input:{tap:265,guard:340,chord:90,primary:65,arc:38,boost:145,reentry:85,slop:9,
+ spawn:28,trainingSpawn:5,trainingRestart:3,limit:99,down:5,minScale:.1,combo:1.25,follow:.55,
+ input:{tap:265,guard:340,chord:90,primary:65,slop:9,
         buffer:.3,natural:.09,charged:.56,motion:.17,history:48,capacity:6},
  action:{windMin:.045,recover:.065,stopAt:4.2,offset:3.45,body:1.15,sideSpeed:14,
          verticalSpeed:52,meleePause:.037,downPause:.075,cancelWindow:.22,cancelScale:.85},
@@ -917,6 +958,12 @@ function toggleSound(){soundOn=!soundOn;audio();beep(520,950);$('audio').innerHT
 function soundIcon(){return icon('M3 9h4l5-4v14l-5-4H3z'+(soundOn?'M16 8q4 4 0 8M19 5q7 7 0 14':'M16 9l6 6m-6 0 6-6'))}
 function menu(i=pick){
  state='menu';pick=i;turned=0;resetInput();clearFx();touch.style.display='none'
+ if(P){
+  for(const b of bots){init(b,0);resetGear(b);b.aiChange=0}
+  P=E=null
+ }
+ training=false;practiceOptions.playerAI=practiceOptions.enemyAI=practiceOptions.debug=false
+ matchAge=combatTime=countdown=outro=restartIn=0;time=rules.limit
  releaseLandscape();syncLayout()
  const pi=pilots[i]
  for(const b of bots){b.base.visible=b.shadow.visible=b.id===i;b.p.set(0,0,0);b.base.rotation.y=0;b.pose({menu:true,selected:true,time:age})}
@@ -930,7 +977,7 @@ function menu(i=pick){
  <div class=chooser>${pilots.map((q,j)=>`<button class="pick ${i===j?'on':''}" style="--paint:${j?'#1397d6':'#ea4b31'}" onclick="audio();beep(410,680);menu(${j})" aria-pressed="${i===j}">${q.symbol}${q.name}<small>0${j+1}</small></button>`).join('')}</div></section>
  <div class="row startrow"><button class=primary id=go onclick="start(false)">开始对战 ${arrow}</button><button class=minorBtn id=practice onclick="start(true)">自由训练</button></div>
  <div class="drag row">${icon('M5 8l-3 4 3 4m14-8 3 4-3 4M2 12h20')}拖动旋转机体</div>
- <div class=map><span class=code>V0.2.2　/　CAMPUS</span><div class=row>${icon('M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13zM9 9a3 3 0 1 0 6 0 3 3 0 1 0-6 0')}明德书院 · 运动场</div></div></div>`
+ <div class=map><span class=code>V0.2.3　/　CAMPUS</span><div class=row>${icon('M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13zM9 9a3 3 0 1 0 6 0 3 3 0 1 0-6 0')}明德书院 · 运动场</div></div></div>`
 }
 const surface=R.domElement
 surface.onpointerdown=e=>{if(state==='menu'){dragStart=[e.clientX,turned];surface.setPointerCapture(e.pointerId)}}
@@ -952,15 +999,79 @@ function manual(){
  ['H / 双指同按射格','星环僚机援护，每局 5 次'],
  ['Esc / 顶部计时器','暂停、查看招式、重选机体']
  ]
- ui.insertAdjacentHTML('beforeend',`<div id=manual class=shade><section class=sheet><div class="row spread sticky"><h2>操作指南</h2><button class=tool aria-label="关闭" onclick="closeGuide()">${closeIcon}</button></div><p>自动锁定对手。99 秒内优先击破对方，超时比较剩余耐久。手机横屏战斗，左手推摇杆，右手点招式。竖屏时对局暂停，横过手机继续。</p>${rows.map(([a,b])=>'<div class=line><b>'+a+'</b><span>'+b+'</span></div>').join('')}<h3>跨区蓄力</h3><p>按住射击，滑入格斗或任一括号区域即可出招。离开再进入可重复输入，松开时释放已蓄满的招式。绿锁无追踪，红锁有追踪，青色提示可续招。拖动射击或格斗按钮，圆心进入括号上半部出特格，下半部出特射。越界后可沿弧滑动，松手归位。空槽无招式。</p><h3>赤焰 · 三态换装</h3><p>射击蓄满 2 秒松开，分离为核心。左侧任一区召回空战，右上召回剑战，右下召回炮战。首次投送需 1 秒，之后从停放点飞回。炮战点格斗发射双弹，长按蓄满可照射。拼刀时松开蓄满的射击可花 30 BP 分离反击。</p><h3>星环 · 游击</h3><p>射击蓄满 1.5 秒释放连结光束。左下停留连续部署浮游单元，摇杆回中时随射击联动，有方向时自主追射。50 秒后右下开启 5 秒星燃。格斗命中接前格，推进中前格可双刺。</p><h3>倒地与起身</h3><p>倒地值达 5 强制倒地，无法受身。起身保护中可以移动，主动出招会立即结束保护。</p><button class=primary onclick="closeGuide()">知道了</button></section></div>`)
+ ui.insertAdjacentHTML('beforeend',`<div id=manual class=shade><section class=sheet><div class="row spread sticky"><h2>操作指南</h2><button class=tool aria-label="关闭" onclick="closeGuide()">${closeIcon}</button></div><p>自动锁定对手。99 秒内优先击破对方，超时比较剩余耐久。手机横屏战斗，左手推摇杆，右手点招式。竖屏时对局暂停，横过手机继续。</p>${rows.map(([a,b])=>'<div class=line><b>'+a+'</b><span>'+b+'</span></div>').join('')}<h3>跨区蓄力</h3><p>按住射击，滑入格斗或任一括号区域即可出招。离开再进入可重复输入，松开时释放已蓄满的招式。绿锁无追踪，红锁有追踪，青色提示可续招。拖动射击或格斗按钮，圆心进入括号上半部出特格，下半部出特射。进入括号立即提交，拖到推进键可高速推进。越界后可沿弧滑动，松手归位。空槽无招式。训练设置中可开启指令记录，查看出招结果。</p><h3>赤焰 · 三态换装</h3><p>射击蓄满 2 秒松开，分离为核心。左侧任一区召回空战，右上召回剑战，右下召回炮战。首次投送需 1 秒，之后从停放点飞回。炮战点格斗发射双弹，长按蓄满可照射。拼刀时松开蓄满的射击可花 30 BP 分离反击。</p><h3>星环 · 游击</h3><p>射击蓄满 1.5 秒释放连结光束。左下停留连续部署浮游单元，摇杆回中时随射击联动，有方向时自主追射。50 秒后右下开启 5 秒星燃。格斗命中接前格，推进中前格可双刺。</p><h3>倒地与起身</h3><p>倒地值达 5 强制倒地，无法受身。起身保护中可以移动，主动出招会立即结束保护。</p><button class=primary onclick="closeGuide()">知道了</button></section></div>`)
 }
 function closeGuide(){$('manual')?.remove()}
+// Role changes apply together so neither side gets a free action when switching.
+function trainingTools(exitOnly=false){
+ return `<div id=trainingTools class="${exitOnly?'exitOnly':''}">
+ <button id=settings onclick="openSettings()">${icon('M4 7h6m4 0h6M4 17h10m4 0h2M10 4v6h4V4zM14 14v6h4v-6z')}训练设置</button>
+ <button id=leave onclick="menu()" aria-label="退出训练">${icon('M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5')}退出</button></div>`
+}
+function openSettings(){
+ if(!training||state!=='play')return
+ state='settings';resetInput();touch.style.display='none'
+ // Keep Exit above the settings backdrop, outside the fixed HUD's stacking context.
+ const tools=$('trainingTools')
+ tools.classList.add('exitOnly')
+ ui.append(tools)
+ const next={...practiceOptions}
+ const choice=(id,title,off,on)=>`<div class=choice><span>${title}</span>
+ ${[off,on].map((label,i)=>`<button data-option="${id}" data-value="${i}" aria-pressed="${next[id]===!!i}">${label}</button>`).join('')}</div>`
+ ui.insertAdjacentHTML('beforeend',`<div class=shade id=practicePanel><section class=sheet role=dialog aria-label="训练设置">
+ <div class="row spread"><h2>训练设置</h2><button class=tool aria-label="关闭" onclick="closeSettings()">${closeIcon}</button></div>
+ ${choice('playerAI','我方','玩家','AI')}${choice('enemyAI','敌方','木桩','AI')}${choice('debug','指令记录','关闭','开启')}
+ <button class=primary id=apply>继续训练</button></section></div>`)
+ const changed=()=>['playerAI','enemyAI'].some(k=>next[k]!==practiceOptions[k])
+ for(const option of $('practicePanel').querySelectorAll('[data-option]'))option.onclick=()=>{
+  const key=option.dataset.option
+  next[key]=option.dataset.value==='1'
+  for(const b of option.parentNode.querySelectorAll('button'))b.setAttribute('aria-pressed',b===option)
+  txt('apply',changed()?'应用并重新开始':'继续训练')
+ }
+ $('apply').onclick=()=>{
+  const restart=changed()
+  Object.assign(practiceOptions,next)
+  if(restart)start(true)
+  else closeSettings()
+ }
+}
+function closeSettings(){
+ state='play';hud();drawHud();camera(0);syncLayout()
+}
+const inputNames={j:'射击',k:'格斗',i:'特格Ⅰ',u:'特射Ⅰ',o:'特格Ⅱ',l:'特射Ⅱ',space:'推进区',
+ shift:'冲刺',step:'垫步',recover:'受身',c:'射击蓄力',v:'格斗蓄力',h:'援护',guard:'防御'}
+const inputResults={
+ pending:'等待执行',natural:'已出招',deploy:'已部署',dash:'已冲刺',step:'已垫步',summon:'已召回',
+ branch:'已派生',cancel:'已取消衔接',seed:'星燃启动',escape:'已脱离',counter:'已反击',guard:'防御',
+ tech:'已受身',rise:'已起身',unassigned:'空槽','no-edge':'无取消路线',locked:'状态锁定',
+ closed:'窗口已关',miss:'未命中',protected:'目标受保护',expired:'超时',stale:'前招已结束',
+ replaced:'被替换',overflow:'队列已满',cancelled:'触摸中断',reset:'已重置',interrupted:'被打断',
+ 'form-change':'换装',clash:'拼刀','clash-end':'拼刀结束',resource:'资源不足'}
+function drawInputLog(){
+ const log=$('inputLog')
+ if(!log)return
+ const active=[...holds.values()].map(h=>inputNames[h.candidate]||'空白').join(' + ')
+ const recent=P.history.filter(e=>e.type==='command').slice(-3).reverse()
+ const lines=recent.map(e=>{
+  const origin=e.origin&&e.zone!==e.origin?inputNames[e.origin]+'→':''
+  const target=inputNames[e.zone]||inputNames[e.k]||e.k
+  return origin+target+' · '+(e.queuedAt==null?'未入队':'入队')+' · '+(e.reason||inputResults[e.result]||e.result)
+ })
+ txt('inputLog',['当前区域　'+(active||'—'),...lines].join('\n'))
+}
 function hud(){
- ui.innerHTML=`<section id=hud><div id=impact></div><div class=health>${[P,E].map((b,i)=>`${i?'<button id=pause onclick="pause()" aria-label="暂停">'+icon('M8 5v14m8-14v14')+'<span id=clock></span></button>':''}<div class=life style="--col:${i?'#ff6156':'#5cf5ec'}"><div class=row><span class=code>${i?(training?'训练':'CPU'):'1P'}</span>${pilots[b.id].name}<strong id=hp${i}></strong></div><div class=track><b id=lag${i}></b><i id=bar${i}></i></div></div>`).join('')}</div>
+ const manualControl=controller(P)==='player'&&!restartIn
+ const role={player:'1P',dummy:'木桩',ai:'CPU'}
+ ui.innerHTML=`<section id=hud class="${training?'practice':''}">
+ ${training?trainingTools():''}
+ ${training&&practiceOptions.debug?'<div id=inputLog></div>':''}
+ <div id=impact></div><div class=health>${[P,E].map((b,i)=>`${i?'<button id=pause onclick="pause()" aria-label="暂停">'+icon('M8 5v14m8-14v14')+'<span id=clock></span></button>':''}<div class=life style="--col:${i?'#ff6156':'#5cf5ec'}"><div class=row><span class=code>${role[controller(b)]}</span>${pilots[b.id].name}<strong id=hp${i}></strong></div><div class=track><b id=lag${i}></b><i id=bar${i}></i></div></div>`).join('')}</div>
  <div id=lock><svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="2.7"><path d="M30 8A46 46 0 0 0 8 30M8 70A46 46 0 0 0 30 92M70 92A46 46 0 0 0 92 70M92 30A46 46 0 0 0 70 8M0 50h12m76 0h12M50 0v12m0 76v12"/></svg><small></small></div>
- <div id=feedback></div><div id=callout></div><div id=meters><div class="row spread"><span id=form></span><span id=energy></span></div><div class=track><i id=power></i></div><div id=move></div><div id=reload class=minor></div></div>
- <div id=loadout></div><div id=keys>${['J 射击','K 格斗','U/L 特射','I/O 特格','H 援护','Shift 推进','空格 升空','Esc 暂停'].map(s=>'<span><kbd>'+s.split(' ')[0]+'</kbd> '+s.split(' ')[1]+'</span>').join('')}</div></section>`
- touch.style.display=mobile?'block':'none';lastCombo=''
+ <div id=feedback></div><div id=callout></div><div id=meters><div id=form></div><div id=move></div><div id=reload class=minor></div></div>
+ <div id=boost role=meter aria-label="推进" aria-valuemin="0"><i></i><b>OH</b></div>
+ <div id=loadout></div><div id=keys ${manualControl?'':'hidden'}>${['J 射击','K 格斗','U/L 特射','I/O 特格','H 援护','Shift 推进','空格 升空','Esc 暂停'].map(s=>'<span><kbd>'+s.split(' ')[0]+'</kbd> '+s.split(' ')[1]+'</span>').join('')}</div></section>`
+ touch.style.display=mobile&&manualControl?'block':'none';lastCombo=''
 }
 let lastCombo=''
 function txt(id,t){const el=$(id);if(el.textContent!==String(t))el.textContent=t}
@@ -997,10 +1108,10 @@ function drawLoadout(){
    txt('ammo-'+k,amount)
    row.lastElementChild.style.width=clamp(progress*100,0,100)+'%'
    row.classList.toggle('empty',progress===0)
+   row.classList.toggle('focus',!!$('zone-'+k)?.classList.contains('focus'))
   }
   if($('fill-'+k)){
    $('fill-'+k).setAttribute('y',((k==='i'||k==='o')?171:300)-165*progress)
-   $('zone-'+k).classList.toggle('focus',[...holds.values()].some(h=>h.candidate===k))
   }
  }
  let charges=[]
@@ -1015,7 +1126,12 @@ function drawHud(){
  for(const [i,b] of [P,E].entries()){txt('hp'+i,b.hp);$('bar'+i).style.width=$('lag'+i).style.width=b.hp/6+'%'}
  txt('clock',training?'∞':Math.ceil(Math.max(0,time)))
  txt('form',pilots[P.id].name+' · '+(P.seed?'星燃':P.spec.name))
- txt('energy','BP '+Math.floor(P.energy));$('power').style.width=P.energy/P.maxBP*100+'%';$('power').style.background=P.energy<boostCost(P,rules.motion.nd)?'#ff9d49':'var(--c)'
+ const boost=$('boost'),ratio=clamp(P.energy/P.maxBP,0,1)
+ boost.dataset.state=ratio<=0?'overheat':P.recharging&&ratio<1?'refill':ratio<.25?'low':'normal'
+ boost.firstElementChild.style.height=ratio*100+'%'
+ boost.setAttribute('aria-valuemax',P.maxBP)
+ boost.setAttribute('aria-valuenow',Math.round(P.energy))
+ drawInputLog()
  const status={capture:'捕缚',launch:'击飞 · 推进受身',knockdown:'倒地',forcedDown:'强制倒地',
   prone:P.forced?'强制倒地':'倒地 · 推进起身',rising:'起身',stagger:'硬直',recoil:'硬直',landing:'落地硬直'}
  txt('move',status[phaseOf(P)]||(P.inv?'保护 '+P.inv.toFixed(1)+'s':P.message>0?P.label:''))
@@ -1023,7 +1139,8 @@ function drawHud(){
  const intro=countdown||(!training&&!clash&&matchAge<.78)
  $('callout').classList.toggle('intro',!!intro)
  let message=''
- if(state==='finish')message=time?'K.O.':'TIME UP'
+ if(restartIn)message='K.O.　'+Math.ceil(restartIn)+' 秒后重开'
+ else if(state==='finish')message=time?'K.O.':'TIME UP'
  else if(countdown)message=Math.ceil(countdown)
  else if(clash)message='拼刀 · '+Math.ceil(P.energy)+' / '+Math.ceil(E.energy)+' BP · '+(!P.id&&chargeLevel('j')>=1?'松射击反击':mobile?'双击推进脱离':'Shift 脱离')
  else if(intro)message='SHIT!'
@@ -1041,13 +1158,14 @@ function drawHud(){
 function modal(paused){
  resetInput();touch.style.display='none'
  let reason=P.hp===E.hp?'平局':P.hp>E.hp?'胜利':'落败'
- ui.innerHTML=`<div class=shade><section class=sheet><div class=code>${paused?'PAUSED':time<=0?'TIME UP':'KNOCK OUT'}　 /　 SKYLINE VS</div>
+ ui.innerHTML=`${training?trainingTools(true):''}<div class=shade><section class=sheet><div class=code>${paused?'PAUSED':time<=0?'TIME UP':'KNOCK OUT'}　 /　 SKYLINE VS</div>
  <h2>${paused?(training?'训练暂停':'对战暂停'):reason}</h2><p>${pilots[P.id].name}　${P.hp} HP　　 vs　　${pilots[E.id].name}　${E.hp} HP</p>
  <div class=score><div>最高连击<b>${P.bestHit}</b></div><div>最高连伤<b>${P.bestDmg}</b></div><div>动作取消<b>${P.cancels}</b></div></div>
  <div class="row tools"><button class=primary onclick="${paused?'pause()':'start(false)'}">${paused?'继续':'再战一局'}</button>${paused?'<button class=minorBtn onclick="manual()">操作指南</button>':''}<button class=minorBtn onclick="menu()">重选机体</button></div>
  </section></div>`
 }
-function pause(){if($('manual')){closeGuide();return}
+function pause(){if(state==='settings'){closeSettings();return}
+ if($('manual')){closeGuide();return}
  if(state==='play'||state==='ready'){state='pause';modal(true)}
  else if(state==='pause'){state=countdown?'ready':'play';audio();hud();drawHud();camera(0)}
  syncLayout()
@@ -1340,6 +1458,11 @@ function trace(b,entry){
 }
 function resolveInput(cmd,result,b){
  cmd.result=result;cmd.resolvedAt=combatTime
+ if(result==='resource'){
+  const m=b.spec.moves[b.spec.slots[cmd.k]]
+  cmd.reason=m?.seed?'星燃未充满':m?.summon?'装备在途':
+   m?.pool&&!b.pools[m.pool].n?'残弹不足':m?.deploy?(b.podWait?'部署冷却':'无空闲单元'):'推进不足'
+ }
  if(result==='branch'||result==='cancel'||result==='natural'){
   const a=b.attack||b.cast
   cmd.to=a?.key;cmd.toStage=a?.stage
@@ -1353,7 +1476,8 @@ function submit(b,k,{x=0,z=0}={},source='ai'){
  if(state!=='play'||!b.hp)return
  const cfg=rules.input,move=k==='step'||k==='shift',charged=k==='c'||k==='v'
  const priority=move||k==='recover'?0:k==='guard'?1:charged?3:2
- const cmd=trace(b,{type:'command',k,x,z,source,priority,result:'pending'})
+ const h=b===P?holds.get(source):null
+ const cmd=trace(b,{type:'command',k,x,z,source,zone:h?.zone,origin:h?.k,priority,result:'pending'})
  const a=b.attack||b.cast
  let ttl=move?cfg.motion:charged?cfg.charged:cfg.buffer
  if(b.reaction||clash){
@@ -1378,6 +1502,7 @@ function submit(b,k,{x=0,z=0}={},source='ai'){
   }
  }
  if(b.pending.length>=cfg.capacity)resolveInput(b.pending.shift(),'overflow',b)
+ cmd.queuedAt=combatTime
  b.pending.push(cmd)
 }
 function matchEdge(b,a,{k,z}){
@@ -1454,7 +1579,15 @@ function processInputs(b,t,f,right){
 const axis=new V(0,1,0),clamp=T.MathUtils.clamp,zero=()=>new V()
 const center=b=>b.p.clone().addScaledVector(axis,b.down?1.5:3.2)
 let fx=[],shots=[],freeze=0,shake=0,matchAge=0,combatTime=0
-let clash=null,countdown=0,outro=0
+let clash=null,countdown=0,outro=0,restartIn=0
+const practiceOptions={playerAI:false,enemyAI:false,debug:false}
+function controller(b){
+ if(b===P)return training&&practiceOptions.playerAI?'ai':'player'
+ return training&&!practiceOptions.enemyAI?'dummy':'ai'
+}
+function playerActive(){
+ return state==='play'&&!rotationBlocked&&!restartIn&&controller(P)==='player'
+}
 function clearFx(){
  for(let a of [...fx,...shots])dispose(a)
  shots=[];fx=[];shake=freeze=0;clash=null
@@ -1488,7 +1621,7 @@ function bladePath(b){
 }
 function init(b,z){
  Object.assign(b,{hp:600,maxBP:b.id?125:100,guard:0,guardCD:0,fire:0,hit:0,vy:0,
-  pending:[],history:[],serial:0,groundSpeed:zero(),airborne:false,
+  pending:[],history:[],serial:0,groundSpeed:zero(),airborne:false,recharging:false,
   chainTime:0,hits:0,sum:0,bestHit:0,bestDmg:0,cancels:0,scale:1,downValue:0,
   gauge:0,seed:0,podWait:0,epoch:0,message:0,label:'',vector:zero(),push:zero(),
   walk:0,strafe:0,velocity:zero(),side:1,think:0,plan:0,jump:0,aiFire:0,prevTip:null,lockBP:0,aiChange:8,aiCharge:0})
@@ -1498,7 +1631,7 @@ function init(b,z){
 }
 function start(practice=false){
  resetInput();clearFx();audio();beep(210,810,.32);training=practice
- P=bots[pick];E=bots[1-pick];matchAge=combatTime=outro=0;time=rules.limit
+ P=bots[pick];E=bots[1-pick];matchAge=combatTime=outro=restartIn=0;time=rules.limit
  countdown=practice?0:3;state=practice?'play':'ready'
  requestLandscape()
  const z=practice?rules.trainingSpawn:rules.spawn
@@ -1777,8 +1910,11 @@ function tickClash(dt){
  clash.age+=dt
  if(dt){
   if(Math.floor(clash.age*9)!==Math.floor((clash.age-dt)*9))spark(center(P).lerp(center(E),.5),gold,4)
-  controls()
-  if(!training&&clash.age>cfg.aiEscape&&E.energy>=cfg.escape&&E.energy<P.energy)submit(E,'shift')
+  if(controller(P)==='player')controls()
+  for(const b of bots){
+   const t=b===P?E:P
+   if(controller(b)==='ai'&&clash.age>cfg.aiEscape&&b.energy>=cfg.escape&&b.energy<t.energy)submit(b,'shift')
+  }
  }
  for(const b of bots){
   const t=b===P?E:P
@@ -1836,7 +1972,6 @@ function boost(b,cmd,f,right){
  return step?'step':'dash'
 }
 function aiInput(b,t,dt,d){
- if(training)return {x:0,z:0}
  if(!b.think){
   b.think=.45+Math.random()*.6;b.side=Math.random()<.5?1:-1;b.plan=Math.random()
   b.jump=(t.p.y>5||Math.random()<.19)?.48:0
@@ -1866,6 +2001,7 @@ function aiInput(b,t,dt,d){
  return {x,z,up:b.jump>0}
 }
 function tickTimers(b,dt){
+ b.recharging=false
  for(const key of ['guard','guardCD','fire','hit','landing','step','dash','message','lockBP','chainTime','aiFire','jump','think','aiChange','podWait','split'])
   b[key]=Math.max(0,b[key]-dt)
  if(b.link){
@@ -1881,7 +2017,8 @@ function run(b,t,dt){
  const f=t.p.clone().sub(b.p);f.y=0;const dist=f.length()
  if(dist<.001)f.z=b===P?-1:1
  f.normalize();const right=new V(-f.z,0,f.x)
- const {x,z,up}=b===P?controls():aiInput(b,t,dt,dist)
+ const role=controller(b)
+ const {x,z,up}=role==='player'?controls():role==='ai'?aiInput(b,t,dt,dist):{x:0,z:0}
  processInputs(b,t,f,right)
  const m=rules.motion,seed=rules.orbit
  const free=!b.reaction&&!b.guard&&!b.landing
@@ -1907,7 +2044,10 @@ function run(b,t,dt){
   b.energy=Math.max(0,b.energy-boostCost(b,dt*m.jumpDrain));b.lockBP=m.jumpDelay
  }else if(!boosting&&!b.capture){
   b.vy=Math.max(-m.fall,b.vy-b.spec.gravity*(b.seed?seed.gravity:1)*dt)
-  if(free&&!b.lockBP&&!b.attack&&!b.airborne&&b.p.y<=0)b.energy=Math.min(b.maxBP,b.energy+(b.spec.recharge??m.recharge)*dt)
+  if(free&&!b.lockBP&&!b.attack&&!b.airborne&&b.p.y<=0){
+   b.recharging=b.energy<b.maxBP
+   b.energy=Math.min(b.maxBP,b.energy+(b.spec.recharge??m.recharge)*dt)
+  }
  }
  b.p.y=clamp(b.p.y+b.vy*dt,0,m.ceiling)
  if(b.p.y<=0){
@@ -1939,6 +2079,11 @@ function updateEffects(dt){
  fx=fx.filter(a=>a.ttl>0);shake=Math.max(0,shake-dt*1.5)
 }
 function simulate(dt){
+ if(restartIn){
+  restartIn=Math.max(0,restartIn-dt)
+  if(restartIn<1e-8)start(true)
+  return
+ }
  if(freeze>0){freeze=Math.max(0,freeze-dt);return}
  combatTime+=dt;matchAge+=dt;time=Math.max(0,rules.limit-matchAge)
  tickTimers(P,dt);tickTimers(E,dt)
@@ -1954,7 +2099,9 @@ function simulate(dt){
  updatePacks(cinder,orbit,dt)
  updateEffects(dt)
  if(training){
-  if(!E.chainTime&&E.hp<600){
+  if(controller(E)==='ai'&&(!P.hp||!E.hp)){
+   resetInput();restartIn=rules.trainingRestart;touch.style.display='none';$('keys').hidden=true
+  }else if(controller(E)==='dummy'&&!E.chainTime&&E.hp<600){
    E.hp=600
    if(P.p.distanceTo(E.p)>24)E.p.copy(P.p).addScaledVector(camDir,10)
   }
@@ -1971,12 +2118,21 @@ function simulate(dt){
 let keys=new Set(),joy={x:0,z:0},stickId=null,lastTap={},stickDir=''
 const holds=new Map(),stick=$('stick'),nub=$('nub')
 const buttons=$('buttons')
+const slots=[...buttons.querySelectorAll('[data-hit]')]
+function highlightTargets(){
+ const active=new Set()
+ for(const h of holds.values())if(h.target&&!h.chord&&h.candidate!==h.k)active.add(h.candidate)
+ for(const el of buttons.querySelectorAll('[data-zone],[data-hit]')){
+  el.classList.toggle('focus',active.has(el.dataset.zone||el.dataset.hit))
+ }
+}
 function returnButton(h){
  if(!h.target)return
  h.target.classList.remove('dragging')
  h.face.classList.remove('held')
  h.face.style.removeProperty('transform')
  h.face.style.removeProperty('--charge')
+ highlightTargets()
  if(h.target.hasPointerCapture(h.id))h.target.releasePointerCapture(h.id)
 }
 function clearWeaponInputs(){
@@ -1997,7 +2153,7 @@ function axes(){
  return {x:x/m,z:z/m}
 }
 function queue(k,dir=axes(),source='key'){
- if(P&&!rotationBlocked)submit(P,k,dir,source)
+ if(P&&playerActive())submit(P,k,dir,source)
 }
 // Use event time for physical gestures, even if a slow frame delays dispatch.
 function eventTime(e){
@@ -2017,7 +2173,7 @@ function tapped(k,now){
  return double
 }
 function hold(id,k,target,now=performance.now()){
- const h={id,k,target,start:now,dir:axes(),zone:k,candidate:k,entered:now,last:0,used:false,repeat:now+rules.orbit.podInterval*1000}
+ const h={id,k,target,start:now,dir:axes(),zone:k,candidate:k,entered:now,used:false,repeat:now+rules.orbit.podInterval*1000}
  if(target){
   h.face=target.querySelector('button')
   h.face.classList.add('held')
@@ -2041,11 +2197,6 @@ function chargeLevel(k){
  for(const h of holds.values())if(h.k===k)result=Math.max(result,charge(h))
  return result
 }
-// Crossing a primary button en route to an arc takes less time than a deliberate hold.
-function dwell(h){
- const cfg=rules.input
- return h.candidate==='space'?cfg.boost:['k','j'].includes(h.candidate)?cfg.primary:cfg.arc
-}
 function enterZone(h,zone,now){
  if(zone===h.zone||h.chord)return
  if(h.zone)gesture(h,'leave',now)
@@ -2053,8 +2204,7 @@ function enterZone(h,zone,now){
  if(zone)gesture(h,'enter',now)
  if(!zone||zone===h.k)return
  h.used=true
- if(h.lastZone===zone&&now-h.last<rules.input.reentry)return
- h.lastZone=zone;h.last=now;h.repeat=now+rules.orbit.podInterval*1000
+ h.repeat=now+rules.orbit.podInterval*1000
  queue(zone==='space'?'shift':zone,axes(),h.id)
 }
 function finishHold(id,cancel=false,now=performance.now()){
@@ -2078,7 +2228,7 @@ function finishHold(id,cancel=false,now=performance.now()){
  else if(!h.used)queue(h.k,h.dir,id)
 }
 function press(k,now=performance.now()){
- if(keys.has(k)||state!=='play'||rotationBlocked)return
+ if(keys.has(k)||!playerActive())return
  keys.add(k)
  if(['a','d','w','s'].includes(k))direction(k,now)
  else if(k==='g')queue('guard')
@@ -2095,7 +2245,7 @@ function controls(){
  const now=performance.now()
  let up=false
  for(const h of holds.values()){
-  if(h.candidate!==h.zone&&now-h.entered>=dwell(h))enterZone(h,h.candidate,now)
+  if(h.candidate!==h.zone&&now-h.entered>=rules.input.primary)enterZone(h,h.candidate,now)
   if(h.k==='space'&&!h.recover)up=true
   if(h.zone==='u'&&h.candidate==='u'&&P.id&&now>=h.repeat&&!P.podWait){
    if(!P.pending.some(e=>e.k==='u'))queue('u',axes(),h.id)
@@ -2126,20 +2276,38 @@ function joystick(e){
  if(dir&&(!stickDir||dir==='w'&&stickDir==='s'))direction(dir,eventTime(e))
  stickDir=dir
 }
-stick.onpointerdown=e=>{if(state!=='play'||rotationBlocked||stickId!==null)return;stickId=e.pointerId;stick.setPointerCapture(e.pointerId);joystick(e)}
+stick.onpointerdown=e=>{if(!playerActive()||stickId!==null)return;stickId=e.pointerId;stick.setPointerCapture(e.pointerId);joystick(e)}
 stick.onpointermove=joystick
 stick.onlostpointercapture=stick.onpointercancel=stick.onpointerup=e=>{if(e.pointerId===stickId){joy={x:0,z:0};stickDir='';stickId=null;nub.style.transform=''}}
 // Both brackets use this rounded outline. Project the whole disc onto the
 // inset outline, so going past a corner still allows sliding along its arc.
 const corner=104,outerRadius=99,arcHeight=300
-function buttonCenter(x,y,radius){
- const pad=buttons.getBoundingClientRect()
+function buttonCenter(x,y,radius,pad){
  const scale=pad.height/arcHeight,c=corner*scale
  const cx=clamp(x,pad.left+c,pad.right-c),cy=clamp(y,pad.top+c,pad.bottom-c)
  const dx=x-cx,dy=y-cy,d=Math.hypot(dx,dy)
  const limit=Math.max(0,outerRadius*scale-radius)
  if(d<=limit)return {x,y}
  return {x:cx+dx*limit/d,y:cy+dy*limit/d}
+}
+// Share path coordinates with the SVG but hit-test entirely in pad space.
+// The captured pointer, moving disc and any HUD overlays cannot mask a target.
+const arcTest=document.createElement('canvas').getContext('2d')
+const arcPaths=[]
+function targetAt(x,y,pad){
+ const scale=arcHeight/pad.height
+ const u=Math.min(x-pad.left,pad.right-x)*scale,v=(y-pad.top)*scale
+ if(u<=corner){
+  const left=x<pad.left+pad.width/2
+  for(const {path,keys} of arcPaths){
+   if(arcTest.isPointInPath(path,u,v))return keys[left?0:1]
+  }
+ }
+ for(const slot of slots){
+  const r=slot.getBoundingClientRect()
+  if(Math.hypot(x-r.left-r.width/2,y-r.top-r.height/2)<=r.width/2)return slot.dataset.hit
+ }
+ return ''
 }
 function drag(e){
  const h=holds.get(e.pointerId)
@@ -2148,29 +2316,33 @@ function drag(e){
  // offset, even when the thumb starts off-center or the layout changes.
  const home=h.target.getBoundingClientRect()
  const cx=home.left+home.width/2,cy=home.top+home.height/2
- const {x,y}=buttonCenter(e.clientX-h.grabX*home.width,e.clientY-h.grabY*home.height,home.width/2)
+ const pad=buttons.getBoundingClientRect()
+ const {x,y}=buttonCenter(e.clientX-h.grabX*home.width,e.clientY-h.grabY*home.height,home.width/2,pad)
+ const zone=targetAt(x,y,pad)
  // Percentages keep the disc inside the brackets on a landscape resize.
  h.face.style.transform='translate3d('+100*(x-cx)/home.width+'%,'+100*(y-cy)/home.height+'%,0)'
- const el=document.elementFromPoint(x,y)?.closest('[data-zone],[data-hit]')
- const zone=el?.dataset.zone||el?.dataset.hit||''
  if(Math.hypot(x-cx,y-cy)>rules.input.slop){
   h.target.classList.add('dragging')
   if(zone!==h.k)h.used=true
  }
  const now=eventTime(e)
  if(zone!==h.candidate){
-  if(now-h.entered>=dwell(h))enterZone(h,h.candidate,now)
-  if(!zone)enterZone(h,'',now)
-  h.entered=now;h.candidate=zone;h.x=x;h.y=y
- }else if(zone!==h.zone&&['j','k','space'].includes(zone)&&Math.hypot(x-h.x,y-h.y)>rules.input.slop){
+  // Only crossing the other primary needs a deliberate stop. Commit arcs
+  // and Dash on the input event itself, including rapid leave and re-entry.
+  // A delayed move out of a primary is not proof the thumb stopped there.
+  h.entered=performance.now();h.candidate=zone;h.x=x;h.y=y
+  const crossing=zone!==h.k&&(zone==='j'||zone==='k')
+  enterZone(h,crossing?'':zone,now)
+  highlightTargets()
+ }else if(zone!==h.zone&&Math.hypot(x-h.x,y-h.y)>rules.input.slop){
   // A pass through a primary on the way to an arc must settle before it fires.
-  h.entered=now;h.x=x;h.y=y
+  h.entered=performance.now();h.x=x;h.y=y
  }
 }
-buttons.querySelectorAll('[data-hit]').forEach(slot=>{
+slots.forEach(slot=>{
  const k=slot.dataset.hit
  slot.onpointerdown=e=>{
-  if(state!=='play'||rotationBlocked||[...holds.values()].some(h=>h.k===k))return
+  if(!playerActive()||[...holds.values()].some(h=>h.k===k))return
   const home=slot.getBoundingClientRect()
   slot.setPointerCapture(e.pointerId)
   hold(e.pointerId,k,slot,eventTime(e))
@@ -2191,12 +2363,13 @@ for(const type of ['touchstart','touchmove','gesturestart']){
  touch.addEventListener(type,e=>{if(e.cancelable)e.preventDefault()},{passive:false})
 }
 document.oncontextmenu=e=>e.target.closest('.sheet')!=null
-// The SVG hit shapes and the resource indicators share the same paths.
-for(const [side,top,bottom] of [['left','i','u'],['right','o','l']]){
- const parts=[
-  [top,`M${corner} 5 A${outerRadius} ${outerRadius} 0 0 0 5 ${corner} L5 147 C21 178 72 165 74 142 Q73 71 104 31 Z`,46,87,'格'],
-  [bottom,`M5 152 C21 183 72 170 74 147 Q73 229 104 269 L104 295 A${outerRadius} ${outerRadius} 0 0 1 5 ${arcHeight-corner} Z`,46,223,'射']
- ]
+// Mirrored paths drive hit testing, resource fills and highlights.
+for(const [keys,d,y,text] of [
+ [['i','o'],`M${corner} 5 A${outerRadius} ${outerRadius} 0 0 0 5 ${corner} L5 147 C21 178 72 165 74 142 Q73 71 104 31 Z`,87,'格'],
+ [['u','l'],`M5 152 C21 183 72 170 74 147 Q73 229 104 269 L104 295 A${outerRadius} ${outerRadius} 0 0 1 5 ${arcHeight-corner} Z`,223,'射']
+])arcPaths.push({keys,d,y,text,path:new Path2D(d)})
+for(const [index,side] of ['left','right'].entries()){
+ const parts=arcPaths.map(a=>[a.keys[index],a.d,46,a.y,a.text])
  buttons.insertAdjacentHTML('beforeend',`<svg class="arc ${side}" viewBox="0 0 ${corner} ${arcHeight}" preserveAspectRatio="none" aria-hidden="true">
  ${parts.map(([k,path,x,y,text],i)=>`<path d="${path}" id="zone-${k}" data-zone="${k}"/>
  <clipPath id="clip-${k}"><rect width="${corner}" height="165" y="300" id="fill-${k}"/></clipPath>
@@ -2247,7 +2420,7 @@ function drawBattle(dt){
   const a=b.attack
   const down=b.reaction==='rising'?b.stun/rules.hurt.rise/3.7:b.down
   b.pose({time:combatTime,dt,move:b.walk,strafe:b.strafe,air:b.p.y>.25,guard:b.guard>0,boost:!!(b.dash||b.step),mode:b.form==='sword'?2:b.form==='force'?1:0,split:Math.sin(Math.PI*b.split/.46),fire:b.fire/.21,hit:b.hit/.19,down,kind:a?.kind||'',phase:a?.phase||0,special:b.seed?.5:0,side:b.side})
-  if(!freeze&&!clash&&state==='play')bladePath(b)
+  if(!freeze&&!clash&&!restartIn&&state==='play')bladePath(b)
   if(b.jet?.visible)b.jet.rotation.z=-b.strafe*.64
  }
  camera(dt);drawHud()
@@ -2264,8 +2437,9 @@ function frame(){
   if(!countdown){resetInput();state='play'}
   drawBattle(dt)
  }else if(state==='play'){
-  let delta=dt
-  while(delta>.000001&&state==='play'){
+  let delta=restartIn?0:dt
+  if(restartIn)simulate(elapsed)
+  while(delta>.000001&&state==='play'&&!restartIn){
    const step=Math.min(delta,1/90);simulate(step);delta-=step
   }
   drawBattle(dt)

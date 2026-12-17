@@ -95,6 +95,11 @@ function trace(b,entry){
 }
 function resolveInput(cmd,result,b){
  cmd.result=result;cmd.resolvedAt=combatTime
+ if(result==='resource'){
+  const m=b.spec.moves[b.spec.slots[cmd.k]]
+  cmd.reason=m?.seed?'星燃未充满':m?.summon?'装备在途':
+   m?.pool&&!b.pools[m.pool].n?'残弹不足':m?.deploy?(b.podWait?'部署冷却':'无空闲单元'):'推进不足'
+ }
  if(result==='branch'||result==='cancel'||result==='natural'){
   const a=b.attack||b.cast
   cmd.to=a?.key;cmd.toStage=a?.stage
@@ -108,7 +113,8 @@ function submit(b,k,{x=0,z=0}={},source='ai'){
  if(state!=='play'||!b.hp)return
  const cfg=rules.input,move=k==='step'||k==='shift',charged=k==='c'||k==='v'
  const priority=move||k==='recover'?0:k==='guard'?1:charged?3:2
- const cmd=trace(b,{type:'command',k,x,z,source,priority,result:'pending'})
+ const h=b===P?holds.get(source):null
+ const cmd=trace(b,{type:'command',k,x,z,source,zone:h?.zone,origin:h?.k,priority,result:'pending'})
  const a=b.attack||b.cast
  let ttl=move?cfg.motion:charged?cfg.charged:cfg.buffer
  if(b.reaction||clash){
@@ -133,6 +139,7 @@ function submit(b,k,{x=0,z=0}={},source='ai'){
   }
  }
  if(b.pending.length>=cfg.capacity)resolveInput(b.pending.shift(),'overflow',b)
+ cmd.queuedAt=combatTime
  b.pending.push(cmd)
 }
 function matchEdge(b,a,{k,z}){

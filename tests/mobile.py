@@ -5,13 +5,19 @@ import time
 layout = """() => {
  const rect=id=>document.querySelector(id).getBoundingClientRect()
  const errors=[]
- for (const sel of ['#stick','#buttons','#meters','#loadout','#pause','.health']){
+ for (const sel of ['#stick','#buttons','#meters','#loadout','#pause','.health','#boost','#trainingTools']){
   const box=rect(sel)
   if(box.left<0||box.right>innerWidth||box.top<0||box.bottom>innerHeight||!box.width)errors.push(sel)
  }
  const overlaps=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top
- for (const [a,b] of [['#stick','#meters'],['#buttons','#meters'],['#buttons','#loadout'],['.health','#loadout']])
+ for (const [a,b] of [['#stick','#meters'],['#buttons','#meters'],['#buttons','#loadout'],['.health','#loadout'],
+                      ['.health','#trainingTools'],['#trainingTools','#loadout'],['.health','#boost']])
   if(overlaps(rect(a),rect(b)))errors.push(a+' x '+b)
+ const gauge=rect('#boost'),stick=rect('#stick')
+ if(gauge.height/innerHeight<.25||gauge.height/innerHeight>.35||gauge.width/innerWidth<.03||
+    gauge.width/innerWidth>.04||gauge.bottom>stick.top||gauge.left>stick.left)errors.push('boost position')
+ if(document.querySelector('#meters .track,#energy,#power')||
+    document.elementFromPoint(gauge.x+gauge.width/2,gauge.y+gauge.height/2)?.closest('#boost'))errors.push('boost hit')
  const xy=el=>{const r=el.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]}
  const [k,j,s]=['k','j','space'].map(k=>xy(document.querySelector('[data-k='+k+']')))
  if(!(k[0]===s[0]&&k[0]<j[0]&&k[1]<j[1]&&j[1]<s[1]))errors.push('triangle')
@@ -46,7 +52,7 @@ def mobile_checks(page):
         return evaluate("""sel=>{
           const el=document.querySelector(sel),style=getComputedStyle(el)
           const box=el.getBoundingClientRect(),x=box.x+box.width/2,y=box.y+box.height/2
-          const hit=document.elementFromPoint(x,y)?.closest('[data-hit],[data-zone]')
+          const hit=Document.prototype.elementFromPoint.call(document,x,y)?.closest('[data-hit],[data-zone]')
           const h=[...holds.values()].find(h=>h.face===el)
           return {x,y,r:box.width/2,hit:hit?.dataset.hit||hit?.dataset.zone||'',
             held:el.classList.contains('held'),moved:style.transform!=='none',
@@ -116,42 +122,109 @@ def mobile_checks(page):
     assert not evaluate(layout)
     assert evaluate('''()=>{
       const box=id=>document.getElementById(id).getBoundingClientRect()
-      return box('stick').left>=47&&box('buttons').right<=innerWidth-47&&box('buttons').bottom<=innerHeight-21
+      return box('stick').left>=47&&box('boost').left>=47&&box('buttons').right<=innerWidth-47&&box('buttons').bottom<=innerHeight-21
     }''')
     client.send('Emulation.setSafeAreaInsetsOverride',{'insets':{}})
     print('Emulated 47px side and 21px bottom safe areas passed',flush=True)
 
     j, k = '[data-k=j]', '[data-k=k]'
-    def drag(src, dest):
-        other=k if src==j else j
-        home,stationary,targets=point(src),point(other),fixed()
-        send('Start',point(src))
-        send('Move',point(dest))
-        pos=check_drag(src,dest[-1])
-        assert hypot(pos['x']-home['x'],pos['y']-home['y'])>10
-        assert point(other)==stationary and targets==fixed()
-        send('End')
+    # Timestamps exercise long holds without shortening any live charge thresholds.
+    def full_charge(src):
+        home=point(src)
+        client.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[home],'timestamp':time.time()-2.2})
         tick(1)
+        assert point(src)==home and face(src)['charge']==100
+        send('End')
         check_home(src)
-        assert evaluate('!holds.size&&!document.querySelector("#touch .held")')
+        tick(60)
 
-    for key, src, action in [('u',j,"P.cast?.key==='reflect'"),('l',j,"P.cast?.key==='split'"),
-                             ('i',k,"P.cast?.key==='arc'"),('o',k,"P.recall?.form==='sword'")]:
-        evaluate("()=>{pick=0;start(true)}")
-        if key=='o':
-            evaluate("queue('c')")
-            tick(60)
-        drag(src,'#zone-'+key)
-        assert evaluate(action), (key,evaluate('P.history'))
-        assert evaluate("P.history.filter(h=>h.type==='command').map(h=>h.k)")[-1] == key
-        assert evaluate("P.form==='core'||P.pools.br.n===10")
-    print('Four touch routes emitted the assigned actions without a stray primary',flush=True)
+    commands="P.history.filter(h=>h.type==='command').map(h=>h.k)"
+    last="P.history.filter(h=>h.type==='command').at(-1)"
+    # Keep browser hit testing only as an external oracle. The game must work
+    # even if an overlay or browser returns no element underneath the pointer.
+    evaluate("document.elementFromPoint=()=>null")
+    results=[
+        {'i':"P.cast?.key==='arc'",'u':"P.cast?.key==='reflect'",'o':"P.recall?.form==='sword'",'l':"P.cast?.key==='split'"},
+        {'i':"P.attack?.key==='cross'&&P.energy===110",'u':"P.pools.pod.n===9&&P.drones.some(d=>d.mode==='standby')",
+         'o':"P.label==='未配置'&&!P.cast&&!P.attack",'l':"P.seed>4.9&&P.gauge===0"}]
+    for pilot in [0,1]:
+        for src in [j,k]:
+            for key in ['i','u','o','l','space']:
+                for slow in [False,True]:
+                    evaluate("id=>{pick=id;start(true)}",pilot)
+                    if key=='o' and pilot==0:
+                        full_charge(j)
+                        assert evaluate("P.form==='core'") and evaluate(commands)==['c']
+                    if key=='l' and pilot==1:
+                        tick(5001)
+                    target='[data-hit=space]' if key=='space' else '#zone-'+key
+                    action='shift' if key=='space' else key
+                    expected="P.dash>0&&P.energy===P.maxBP-24" if key=='space' else results[pilot][key]
+                    before=evaluate(commands)
+                    other=k if src==j else j
+                    home,stationary,targets=point(src),point(other),fixed()
+                    end=point(target)
+                    send('Start',home)
+                    if slow:
+                        # Slow straight swipes also cross other primary buttons.
+                        for n in range(1,11):
+                            send('Move',{'id':1,**{v:home[v]+(end[v]-home[v])*n/10 for v in ('x','y')}})
+                            page.wait_for_timeout(22)
+                            tick(2)
+                    else:
+                        send('Move',end)
+                    pos=check_drag(src,key)
+                    assert hypot(pos['x']-home['x'],pos['y']-home['y'])>10
+                    assert point(other)==stationary and targets==fixed()
+                    assert evaluate("sel=>document.querySelector(sel).classList.contains('focus')",target)
+                    # Must already be in history before release or an extra dwell tick.
+                    entry=evaluate(last)
+                    assert evaluate(commands)==before+[action],(pilot,src,key,slow,evaluate('P.history'))
+                    assert entry['zone']==key and entry['origin']==src[-2] and 'queuedAt' in entry,entry
+                    tick(1)
+                    assert evaluate(expected),(pilot,src,key,slow,evaluate('P.history'))
+                    outcome=evaluate(last)['result']
+                    assert outcome==({'space':'dash','o':'unassigned' if pilot else 'summon',
+                                      'l':'seed' if pilot else 'natural','u':'deploy' if pilot else 'natural'}.get(key,'natural'))
+                    send('End')
+                    tick(1)
+                    check_home(src)
+                    assert evaluate(commands)==before+[action],(pilot,src,key,slow,evaluate('P.history'))
+                    assert evaluate('!holds.size&&!document.querySelector("#touch .held,#buttons .focus")')
+    evaluate("delete document.elementFromPoint")
+    print('40 touch routes passed with DOM hit testing disabled: both pilots and primaries, 5 targets, fast and slow',flush=True)
 
+    # A single stroke in one simulation frame, without dwell or an 85 ms debounce.
+    evaluate("()=>{pick=0;start(true)}")
+    send('Start',point(j))
+    for name in ['i','o','i']:
+        send('Move',point('#zone-'+name))
+        check_drag(j,name)
+    assert evaluate(commands)==['i','o','i']
+    tick(3)
+    assert evaluate("P.cast?.key==='arc'&&P.history.filter(h=>h.type==='command').map(h=>h.result).join()==='natural,no-edge,no-edge'")
+    send('End')
+    check_home(j)
+    print('Rapid crossing and re-entry submitted every edge and respected cancellation gates',flush=True)
+
+    # Turn form changes into actual gestures too, then verify stationary melee CS.
+    evaluate('start(true)')
+    full_charge(j)
+    send('Start',point(k))
+    send('Move',point('#zone-l'))
+    check_drag(k,'l')
+    send('End')
+    tick(115)
+    assert evaluate("P.form==='blast'")
+    full_charge(k)
+    assert evaluate(commands)==['c','l','v'] and evaluate("P.cast?.key==='stream'&&P.cast.fired>0")
+    print('Stationary long touches fired detach and melee beam after a touch-only equipment recall',flush=True)
     evaluate("()=>{pick=1;start(true)}")
     stick = point('#stick',2,34)
     send('Start',stick)
     send('Start',stick,point(j))
     send('Move',stick,point(k))
+    check_drag(j,'k')
     page.wait_for_timeout(95)
     tick(3)
     assert evaluate("P.attack?.key==='side'&&axes().x>.45&&chargeLevel('j')>0")
@@ -161,12 +234,29 @@ def mobile_checks(page):
     page.wait_for_timeout(110)
     tick(1)
     send('Move',stick,point(k))
+    check_drag(j,'k')
     page.wait_for_timeout(95)
     tick(1)
     assert evaluate("P.attack?.key==='side2'&&chargeLevel('j')>0"), evaluate('P.history')
     send('Cancel')
     assert evaluate("!holds.size&&stickId===null&&!axes().x&&!P.pending.length&&!chargeLevel('j')")
     print('Simultaneous stick and charge, dwell, reentry and touchcancel passed',flush=True)
+
+    evaluate('start(true)')
+    send('Start',point(j))
+    send('Move',point('#zone-u'))
+    check_drag(j,'u')
+    tick(1)
+    assert evaluate("P.pools.pod.n===9") and evaluate(commands)==['u']
+    page.wait_for_timeout(215)
+    tick(22)
+    check_drag(j,'u')
+    assert evaluate("P.drones.filter(d=>d.mode==='standby').length===2&&P.pools.pod.n===8")
+    send('End')
+    check_home(j)
+    tick(25)
+    assert evaluate(commands)==['u','u']
+    print('Sustained pod deployment followed its cooldown and stopped on release',flush=True)
 
     evaluate("()=>{pick=0;start(true)}")
     send('Start',point(j))
@@ -217,7 +307,6 @@ def mobile_checks(page):
         check_home(sel)
     print('Off-centre drags moved both rendered buttons by 20px and retained charge rings',flush=True)
 
-    commands="P.history.filter(h=>h.type==='command').map(h=>h.k)"
     for w,h in [(568,320),(844,390),(932,430),(1024,768)]:
         resize(w,h)
         if w==844:
@@ -244,20 +333,24 @@ def mobile_checks(page):
                 return pos
             upper=slide(.24,top)
             page.wait_for_timeout(105)
-            tick(2)
+            tick(48)
             assert evaluate(commands)==[top]
+            assert evaluate(last)['result']==('natural' if left else 'unassigned')
+            assert evaluate('P.pools.disc.n')==(0 if left else 1)
             lower=slide(.76,bottom)
             assert lower['y']-upper['y']>pad['height']*.25
+            assert evaluate('P.cast?.key')==('reflect' if left else 'split')
             send('Move',home)
             back=face(sel)
             assert back['held'] and hypot(back['x']-home['x'],back['y']-home['y'])<1,back
             page.wait_for_timeout(105)
-            tick(1)
+            tick(52)
             slide(.76,bottom)
             send('End')
-            tick(1)
+            tick(50)
             check_home(sel)
             assert evaluate(commands)==[top,bottom,bottom],evaluate(commands)
+            assert evaluate('P.pools.br.n')==(6 if left else 8)
         client.send('Emulation.setSafeAreaInsetsOverride',{'insets':{}})
     print('Rendered disc tangency, sliding, return and deliberate reentry passed at 4 sizes including safe areas',flush=True)
 
@@ -273,10 +366,11 @@ def mobile_checks(page):
     send('Move',{**a,'x':a['x']-15},b)
     check_home(j)
     check_drag(k,'o')
-    assert evaluate('holds.size===1')
+    assert evaluate("holds.size===1&&P.pending.length===1&&P.pending[0].k==='o'"),evaluate('P.history')
     send('Cancel')
     check_home(k)
-    assert evaluate('!holds.size&&!P.pending.length') and not evaluate(commands)
+    assert evaluate('!holds.size&&!P.pending.length') and sorted(evaluate(commands))==['o','u'],evaluate('P.history')
+    assert evaluate("P.history.filter(h=>h.type==='command').every(h=>h.result==='cancelled')")
     print('Independent captures, lostpointercapture on one drag and cancellation on the other passed',flush=True)
 
     send('Start',point(j))
@@ -303,7 +397,10 @@ def mobile_checks(page):
             assert evaluate("state==='finish'")
             evaluate('start(true)')
         check_home(j)
-        assert not evaluate(commands)
+        if event.startswith('pause'):
+            assert evaluate(commands)==['i'] and evaluate("P.history.find(h=>h.type==='command').result==='reset'")
+        else:
+            assert not evaluate(commands)
 
     pad=page.locator('#buttons').bounding_box()
     send('Start',point(j))
@@ -315,4 +412,73 @@ def mobile_checks(page):
     send('Start',point(j))
     send('End')
     assert evaluate(commands)==['j']
+    tick(12)
+    assert evaluate("P.cast?.key==='br'&&P.pools.br.n===9")
     print('Pause, menu, finish and empty drag cleared motion without stray primaries. Ordinary tap passed',flush=True)
+
+    # Spend the real resource in flight, then let the empty landing recover it.
+    def gauge(state, color):
+        meter=evaluate("""()=>{
+          const bar=$('boost'),fill=bar.querySelector('i'),box=fill.getBoundingClientRect()
+          const css=getComputedStyle(bar)
+          return {state:bar.dataset.state,ratio:box.height/bar.clientHeight,bottom:box.bottom,
+             color:css.getPropertyValue('--glow').trim(),pulse:css.animationName,energy:P.energy/P.maxBP,
+             oh:bar.querySelector('b').offsetWidth>0,intercept:css.pointerEvents,txt:bar.innerText}
+        }""")
+        assert meter['state']==state and meter['color']==color,meter
+        assert abs(meter['ratio']-meter['energy'])<.01,meter
+        assert meter['intercept']=='none' and '%' not in meter['txt']
+        assert meter['oh']==(state=='overheat') and (meter['pulse']=='heat')==meter['oh']
+        return meter['bottom']
+
+    evaluate("()=>{pick=0;start(true)}")
+    baseline=gauge('normal','#46f79a')
+    boost=point('[data-k=space]')
+    stick=point('#stick',2,38)
+    send('Start',stick,boost)
+    tick(200)
+    assert abs(gauge('normal','#46f79a')-baseline)<.1
+    assert evaluate("P.airborne&&P.energy>39&&P.energy<41&&axes().x>.5&&P.p.x!==0")
+    tick(55)
+    assert abs(gauge('low','#ffda42')-baseline)<.1
+    tick(100)
+    gauge('overheat','#ff5047')
+    send('End')
+    assert evaluate('P.airborne&&P.energy===0&&stickId===null')
+    evaluate('()=>{for(let i=0;i<400&&P.airborne;i++)simulate(.01);drawHud()}')
+    assert evaluate('P.landing===rules.motion.emptyLand')
+    gauge('overheat','#ff5047')
+    tick(55)
+    assert abs(gauge('refill','#49afff')-baseline)<.1
+    tick(220)
+    gauge('normal','#46f79a')
+    assert evaluate('P.energy===P.maxBP')
+    print('Real flight with joystick: green drain, low yellow, flashing OH, empty landing and blue refill passed',flush=True)
+
+    # Diagnostic feedback also distinguishes rejection from a missed gesture.
+    evaluate("()=>{pick=1;start(true)}")
+    page.tap('#settings')
+    page.tap('[data-option=debug][data-value="1"]')
+    page.tap('#apply')
+    for zone, reason in [('l','星燃未充满'),('o','空槽')]:
+        send('Start',point(k))
+        send('Move',point('#zone-'+zone))
+        check_drag(k,zone)
+        tick(1)
+        message=page.locator('#inputLog').inner_text()
+        assert '入队 · '+reason in message and ('特射Ⅱ' if zone=='l' else '特格Ⅱ') in message,message
+        assert evaluate('!P.seed&&!P.cast&&!P.attack')
+        send('End')
+        check_home(k)
+    send('Start',point(j))
+    send('Move',point('#zone-i'))
+    check_drag(j,'i')
+    tick(1)
+    send('Move',point('#zone-u'))
+    check_drag(j,'u')
+    tick(1)
+    assert '未入队 · 无取消路线' in page.locator('#inputLog').inner_text()
+    assert evaluate("P.attack?.key==='cross'&&P.pools.pod.n===10")
+    send('Cancel')
+    check_home(j)
+    print('Touch debug showed charging, empty slot and forbidden cancel separately',flush=True)

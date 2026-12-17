@@ -1,8 +1,8 @@
 // Durations in seconds, distances in world units. A hit is [damage, scaling points, down value, reaction].
 // Provisional timings for this 1v1 ruleset. Input gestures use ms, simulation uses seconds.
 const rules={
- spawn:28,trainingSpawn:5,limit:99,down:5,minScale:.1,combo:1.25,follow:.55,
- input:{tap:265,guard:340,chord:90,primary:65,arc:38,boost:145,reentry:85,slop:9,
+ spawn:28,trainingSpawn:5,trainingRestart:3,limit:99,down:5,minScale:.1,combo:1.25,follow:.55,
+ input:{tap:265,guard:340,chord:90,primary:65,slop:9,
         buffer:.3,natural:.09,charged:.56,motion:.17,history:48,capacity:6},
  action:{windMin:.045,recover:.065,stopAt:4.2,offset:3.45,body:1.15,sideSpeed:14,
          verticalSpeed:52,meleePause:.037,downPause:.075,cancelWindow:.22,cancelScale:.85},

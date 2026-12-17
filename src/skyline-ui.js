@@ -53,6 +53,12 @@ function toggleSound(){soundOn=!soundOn;audio();beep(520,950);$('audio').innerHT
 function soundIcon(){return icon('M3 9h4l5-4v14l-5-4H3z'+(soundOn?'M16 8q4 4 0 8M19 5q7 7 0 14':'M16 9l6 6m-6 0 6-6'))}
 function menu(i=pick){
  state='menu';pick=i;turned=0;resetInput();clearFx();touch.style.display='none'
+ if(P){
+  for(const b of bots){init(b,0);resetGear(b);b.aiChange=0}
+  P=E=null
+ }
+ training=false;practiceOptions.playerAI=practiceOptions.enemyAI=practiceOptions.debug=false
+ matchAge=combatTime=countdown=outro=restartIn=0;time=rules.limit
  releaseLandscape();syncLayout()
  const pi=pilots[i]
  for(const b of bots){b.base.visible=b.shadow.visible=b.id===i;b.p.set(0,0,0);b.base.rotation.y=0;b.pose({menu:true,selected:true,time:age})}
@@ -66,7 +72,7 @@ function menu(i=pick){
  <div class=chooser>${pilots.map((q,j)=>`<button class="pick ${i===j?'on':''}" style="--paint:${j?'#1397d6':'#ea4b31'}" onclick="audio();beep(410,680);menu(${j})" aria-pressed="${i===j}">${q.symbol}${q.name}<small>0${j+1}</small></button>`).join('')}</div></section>
  <div class="row startrow"><button class=primary id=go onclick="start(false)">开始对战 ${arrow}</button><button class=minorBtn id=practice onclick="start(true)">自由训练</button></div>
  <div class="drag row">${icon('M5 8l-3 4 3 4m14-8 3 4-3 4M2 12h20')}拖动旋转机体</div>
- <div class=map><span class=code>V0.2.2　/　CAMPUS</span><div class=row>${icon('M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13zM9 9a3 3 0 1 0 6 0 3 3 0 1 0-6 0')}明德书院 · 运动场</div></div></div>`
+ <div class=map><span class=code>V0.2.3　/　CAMPUS</span><div class=row>${icon('M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13zM9 9a3 3 0 1 0 6 0 3 3 0 1 0-6 0')}明德书院 · 运动场</div></div></div>`
 }
 const surface=R.domElement
 surface.onpointerdown=e=>{if(state==='menu'){dragStart=[e.clientX,turned];surface.setPointerCapture(e.pointerId)}}
@@ -88,15 +94,79 @@ function manual(){
  ['H / 双指同按射格','星环僚机援护，每局 5 次'],
  ['Esc / 顶部计时器','暂停、查看招式、重选机体']
  ]
- ui.insertAdjacentHTML('beforeend',`<div id=manual class=shade><section class=sheet><div class="row spread sticky"><h2>操作指南</h2><button class=tool aria-label="关闭" onclick="closeGuide()">${closeIcon}</button></div><p>自动锁定对手。99 秒内优先击破对方，超时比较剩余耐久。手机横屏战斗，左手推摇杆，右手点招式。竖屏时对局暂停，横过手机继续。</p>${rows.map(([a,b])=>'<div class=line><b>'+a+'</b><span>'+b+'</span></div>').join('')}<h3>跨区蓄力</h3><p>按住射击，滑入格斗或任一括号区域即可出招。离开再进入可重复输入，松开时释放已蓄满的招式。绿锁无追踪，红锁有追踪，青色提示可续招。拖动射击或格斗按钮，圆心进入括号上半部出特格，下半部出特射。越界后可沿弧滑动，松手归位。空槽无招式。</p><h3>赤焰 · 三态换装</h3><p>射击蓄满 2 秒松开，分离为核心。左侧任一区召回空战，右上召回剑战，右下召回炮战。首次投送需 1 秒，之后从停放点飞回。炮战点格斗发射双弹，长按蓄满可照射。拼刀时松开蓄满的射击可花 30 BP 分离反击。</p><h3>星环 · 游击</h3><p>射击蓄满 1.5 秒释放连结光束。左下停留连续部署浮游单元，摇杆回中时随射击联动，有方向时自主追射。50 秒后右下开启 5 秒星燃。格斗命中接前格，推进中前格可双刺。</p><h3>倒地与起身</h3><p>倒地值达 5 强制倒地，无法受身。起身保护中可以移动，主动出招会立即结束保护。</p><button class=primary onclick="closeGuide()">知道了</button></section></div>`)
+ ui.insertAdjacentHTML('beforeend',`<div id=manual class=shade><section class=sheet><div class="row spread sticky"><h2>操作指南</h2><button class=tool aria-label="关闭" onclick="closeGuide()">${closeIcon}</button></div><p>自动锁定对手。99 秒内优先击破对方，超时比较剩余耐久。手机横屏战斗，左手推摇杆，右手点招式。竖屏时对局暂停，横过手机继续。</p>${rows.map(([a,b])=>'<div class=line><b>'+a+'</b><span>'+b+'</span></div>').join('')}<h3>跨区蓄力</h3><p>按住射击，滑入格斗或任一括号区域即可出招。离开再进入可重复输入，松开时释放已蓄满的招式。绿锁无追踪，红锁有追踪，青色提示可续招。拖动射击或格斗按钮，圆心进入括号上半部出特格，下半部出特射。进入括号立即提交，拖到推进键可高速推进。越界后可沿弧滑动，松手归位。空槽无招式。训练设置中可开启指令记录，查看出招结果。</p><h3>赤焰 · 三态换装</h3><p>射击蓄满 2 秒松开，分离为核心。左侧任一区召回空战，右上召回剑战，右下召回炮战。首次投送需 1 秒，之后从停放点飞回。炮战点格斗发射双弹，长按蓄满可照射。拼刀时松开蓄满的射击可花 30 BP 分离反击。</p><h3>星环 · 游击</h3><p>射击蓄满 1.5 秒释放连结光束。左下停留连续部署浮游单元，摇杆回中时随射击联动，有方向时自主追射。50 秒后右下开启 5 秒星燃。格斗命中接前格，推进中前格可双刺。</p><h3>倒地与起身</h3><p>倒地值达 5 强制倒地，无法受身。起身保护中可以移动，主动出招会立即结束保护。</p><button class=primary onclick="closeGuide()">知道了</button></section></div>`)
 }
 function closeGuide(){$('manual')?.remove()}
+// Role changes apply together so neither side gets a free action when switching.
+function trainingTools(exitOnly=false){
+ return `<div id=trainingTools class="${exitOnly?'exitOnly':''}">
+ <button id=settings onclick="openSettings()">${icon('M4 7h6m4 0h6M4 17h10m4 0h2M10 4v6h4V4zM14 14v6h4v-6z')}训练设置</button>
+ <button id=leave onclick="menu()" aria-label="退出训练">${icon('M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5')}退出</button></div>`
+}
+function openSettings(){
+ if(!training||state!=='play')return
+ state='settings';resetInput();touch.style.display='none'
+ // Keep Exit above the settings backdrop, outside the fixed HUD's stacking context.
+ const tools=$('trainingTools')
+ tools.classList.add('exitOnly')
+ ui.append(tools)
+ const next={...practiceOptions}
+ const choice=(id,title,off,on)=>`<div class=choice><span>${title}</span>
+ ${[off,on].map((label,i)=>`<button data-option="${id}" data-value="${i}" aria-pressed="${next[id]===!!i}">${label}</button>`).join('')}</div>`
+ ui.insertAdjacentHTML('beforeend',`<div class=shade id=practicePanel><section class=sheet role=dialog aria-label="训练设置">
+ <div class="row spread"><h2>训练设置</h2><button class=tool aria-label="关闭" onclick="closeSettings()">${closeIcon}</button></div>
+ ${choice('playerAI','我方','玩家','AI')}${choice('enemyAI','敌方','木桩','AI')}${choice('debug','指令记录','关闭','开启')}
+ <button class=primary id=apply>继续训练</button></section></div>`)
+ const changed=()=>['playerAI','enemyAI'].some(k=>next[k]!==practiceOptions[k])
+ for(const option of $('practicePanel').querySelectorAll('[data-option]'))option.onclick=()=>{
+  const key=option.dataset.option
+  next[key]=option.dataset.value==='1'
+  for(const b of option.parentNode.querySelectorAll('button'))b.setAttribute('aria-pressed',b===option)
+  txt('apply',changed()?'应用并重新开始':'继续训练')
+ }
+ $('apply').onclick=()=>{
+  const restart=changed()
+  Object.assign(practiceOptions,next)
+  if(restart)start(true)
+  else closeSettings()
+ }
+}
+function closeSettings(){
+ state='play';hud();drawHud();camera(0);syncLayout()
+}
+const inputNames={j:'射击',k:'格斗',i:'特格Ⅰ',u:'特射Ⅰ',o:'特格Ⅱ',l:'特射Ⅱ',space:'推进区',
+ shift:'冲刺',step:'垫步',recover:'受身',c:'射击蓄力',v:'格斗蓄力',h:'援护',guard:'防御'}
+const inputResults={
+ pending:'等待执行',natural:'已出招',deploy:'已部署',dash:'已冲刺',step:'已垫步',summon:'已召回',
+ branch:'已派生',cancel:'已取消衔接',seed:'星燃启动',escape:'已脱离',counter:'已反击',guard:'防御',
+ tech:'已受身',rise:'已起身',unassigned:'空槽','no-edge':'无取消路线',locked:'状态锁定',
+ closed:'窗口已关',miss:'未命中',protected:'目标受保护',expired:'超时',stale:'前招已结束',
+ replaced:'被替换',overflow:'队列已满',cancelled:'触摸中断',reset:'已重置',interrupted:'被打断',
+ 'form-change':'换装',clash:'拼刀','clash-end':'拼刀结束',resource:'资源不足'}
+function drawInputLog(){
+ const log=$('inputLog')
+ if(!log)return
+ const active=[...holds.values()].map(h=>inputNames[h.candidate]||'空白').join(' + ')
+ const recent=P.history.filter(e=>e.type==='command').slice(-3).reverse()
+ const lines=recent.map(e=>{
+  const origin=e.origin&&e.zone!==e.origin?inputNames[e.origin]+'→':''
+  const target=inputNames[e.zone]||inputNames[e.k]||e.k
+  return origin+target+' · '+(e.queuedAt==null?'未入队':'入队')+' · '+(e.reason||inputResults[e.result]||e.result)
+ })
+ txt('inputLog',['当前区域　'+(active||'—'),...lines].join('\n'))
+}
 function hud(){
- ui.innerHTML=`<section id=hud><div id=impact></div><div class=health>${[P,E].map((b,i)=>`${i?'<button id=pause onclick="pause()" aria-label="暂停">'+icon('M8 5v14m8-14v14')+'<span id=clock></span></button>':''}<div class=life style="--col:${i?'#ff6156':'#5cf5ec'}"><div class=row><span class=code>${i?(training?'训练':'CPU'):'1P'}</span>${pilots[b.id].name}<strong id=hp${i}></strong></div><div class=track><b id=lag${i}></b><i id=bar${i}></i></div></div>`).join('')}</div>
+ const manualControl=controller(P)==='player'&&!restartIn
+ const role={player:'1P',dummy:'木桩',ai:'CPU'}
+ ui.innerHTML=`<section id=hud class="${training?'practice':''}">
+ ${training?trainingTools():''}
+ ${training&&practiceOptions.debug?'<div id=inputLog></div>':''}
+ <div id=impact></div><div class=health>${[P,E].map((b,i)=>`${i?'<button id=pause onclick="pause()" aria-label="暂停">'+icon('M8 5v14m8-14v14')+'<span id=clock></span></button>':''}<div class=life style="--col:${i?'#ff6156':'#5cf5ec'}"><div class=row><span class=code>${role[controller(b)]}</span>${pilots[b.id].name}<strong id=hp${i}></strong></div><div class=track><b id=lag${i}></b><i id=bar${i}></i></div></div>`).join('')}</div>
  <div id=lock><svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="2.7"><path d="M30 8A46 46 0 0 0 8 30M8 70A46 46 0 0 0 30 92M70 92A46 46 0 0 0 92 70M92 30A46 46 0 0 0 70 8M0 50h12m76 0h12M50 0v12m0 76v12"/></svg><small></small></div>
- <div id=feedback></div><div id=callout></div><div id=meters><div class="row spread"><span id=form></span><span id=energy></span></div><div class=track><i id=power></i></div><div id=move></div><div id=reload class=minor></div></div>
- <div id=loadout></div><div id=keys>${['J 射击','K 格斗','U/L 特射','I/O 特格','H 援护','Shift 推进','空格 升空','Esc 暂停'].map(s=>'<span><kbd>'+s.split(' ')[0]+'</kbd> '+s.split(' ')[1]+'</span>').join('')}</div></section>`
- touch.style.display=mobile?'block':'none';lastCombo=''
+ <div id=feedback></div><div id=callout></div><div id=meters><div id=form></div><div id=move></div><div id=reload class=minor></div></div>
+ <div id=boost role=meter aria-label="推进" aria-valuemin="0"><i></i><b>OH</b></div>
+ <div id=loadout></div><div id=keys ${manualControl?'':'hidden'}>${['J 射击','K 格斗','U/L 特射','I/O 特格','H 援护','Shift 推进','空格 升空','Esc 暂停'].map(s=>'<span><kbd>'+s.split(' ')[0]+'</kbd> '+s.split(' ')[1]+'</span>').join('')}</div></section>`
+ touch.style.display=mobile&&manualControl?'block':'none';lastCombo=''
 }
 let lastCombo=''
 function txt(id,t){const el=$(id);if(el.textContent!==String(t))el.textContent=t}
@@ -133,10 +203,10 @@ function drawLoadout(){
    txt('ammo-'+k,amount)
    row.lastElementChild.style.width=clamp(progress*100,0,100)+'%'
    row.classList.toggle('empty',progress===0)
+   row.classList.toggle('focus',!!$('zone-'+k)?.classList.contains('focus'))
   }
   if($('fill-'+k)){
    $('fill-'+k).setAttribute('y',((k==='i'||k==='o')?171:300)-165*progress)
-   $('zone-'+k).classList.toggle('focus',[...holds.values()].some(h=>h.candidate===k))
   }
  }
  let charges=[]
@@ -151,7 +221,12 @@ function drawHud(){
  for(const [i,b] of [P,E].entries()){txt('hp'+i,b.hp);$('bar'+i).style.width=$('lag'+i).style.width=b.hp/6+'%'}
  txt('clock',training?'∞':Math.ceil(Math.max(0,time)))
  txt('form',pilots[P.id].name+' · '+(P.seed?'星燃':P.spec.name))
- txt('energy','BP '+Math.floor(P.energy));$('power').style.width=P.energy/P.maxBP*100+'%';$('power').style.background=P.energy<boostCost(P,rules.motion.nd)?'#ff9d49':'var(--c)'
+ const boost=$('boost'),ratio=clamp(P.energy/P.maxBP,0,1)
+ boost.dataset.state=ratio<=0?'overheat':P.recharging&&ratio<1?'refill':ratio<.25?'low':'normal'
+ boost.firstElementChild.style.height=ratio*100+'%'
+ boost.setAttribute('aria-valuemax',P.maxBP)
+ boost.setAttribute('aria-valuenow',Math.round(P.energy))
+ drawInputLog()
  const status={capture:'捕缚',launch:'击飞 · 推进受身',knockdown:'倒地',forcedDown:'强制倒地',
   prone:P.forced?'强制倒地':'倒地 · 推进起身',rising:'起身',stagger:'硬直',recoil:'硬直',landing:'落地硬直'}
  txt('move',status[phaseOf(P)]||(P.inv?'保护 '+P.inv.toFixed(1)+'s':P.message>0?P.label:''))
@@ -159,7 +234,8 @@ function drawHud(){
  const intro=countdown||(!training&&!clash&&matchAge<.78)
  $('callout').classList.toggle('intro',!!intro)
  let message=''
- if(state==='finish')message=time?'K.O.':'TIME UP'
+ if(restartIn)message='K.O.　'+Math.ceil(restartIn)+' 秒后重开'
+ else if(state==='finish')message=time?'K.O.':'TIME UP'
  else if(countdown)message=Math.ceil(countdown)
  else if(clash)message='拼刀 · '+Math.ceil(P.energy)+' / '+Math.ceil(E.energy)+' BP · '+(!P.id&&chargeLevel('j')>=1?'松射击反击':mobile?'双击推进脱离':'Shift 脱离')
  else if(intro)message='SHIT!'
@@ -177,13 +253,14 @@ function drawHud(){
 function modal(paused){
  resetInput();touch.style.display='none'
  let reason=P.hp===E.hp?'平局':P.hp>E.hp?'胜利':'落败'
- ui.innerHTML=`<div class=shade><section class=sheet><div class=code>${paused?'PAUSED':time<=0?'TIME UP':'KNOCK OUT'}　 /　 SKYLINE VS</div>
+ ui.innerHTML=`${training?trainingTools(true):''}<div class=shade><section class=sheet><div class=code>${paused?'PAUSED':time<=0?'TIME UP':'KNOCK OUT'}　 /　 SKYLINE VS</div>
  <h2>${paused?(training?'训练暂停':'对战暂停'):reason}</h2><p>${pilots[P.id].name}　${P.hp} HP　　 vs　　${pilots[E.id].name}　${E.hp} HP</p>
  <div class=score><div>最高连击<b>${P.bestHit}</b></div><div>最高连伤<b>${P.bestDmg}</b></div><div>动作取消<b>${P.cancels}</b></div></div>
  <div class="row tools"><button class=primary onclick="${paused?'pause()':'start(false)'}">${paused?'继续':'再战一局'}</button>${paused?'<button class=minorBtn onclick="manual()">操作指南</button>':''}<button class=minorBtn onclick="menu()">重选机体</button></div>
  </section></div>`
 }
-function pause(){if($('manual')){closeGuide();return}
+function pause(){if(state==='settings'){closeSettings();return}
+ if($('manual')){closeGuide();return}
  if(state==='play'||state==='ready'){state='pause';modal(true)}
  else if(state==='pause'){state=countdown?'ready':'play';audio();hud();drawHud();camera(0)}
  syncLayout()

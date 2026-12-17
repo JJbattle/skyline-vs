@@ -2,12 +2,21 @@
 let keys=new Set(),joy={x:0,z:0},stickId=null,lastTap={},stickDir=''
 const holds=new Map(),stick=$('stick'),nub=$('nub')
 const buttons=$('buttons')
+const slots=[...buttons.querySelectorAll('[data-hit]')]
+function highlightTargets(){
+ const active=new Set()
+ for(const h of holds.values())if(h.target&&!h.chord&&h.candidate!==h.k)active.add(h.candidate)
+ for(const el of buttons.querySelectorAll('[data-zone],[data-hit]')){
+  el.classList.toggle('focus',active.has(el.dataset.zone||el.dataset.hit))
+ }
+}
 function returnButton(h){
  if(!h.target)return
  h.target.classList.remove('dragging')
  h.face.classList.remove('held')
  h.face.style.removeProperty('transform')
  h.face.style.removeProperty('--charge')
+ highlightTargets()
  if(h.target.hasPointerCapture(h.id))h.target.releasePointerCapture(h.id)
 }
 function clearWeaponInputs(){
@@ -28,7 +37,7 @@ function axes(){
  return {x:x/m,z:z/m}
 }
 function queue(k,dir=axes(),source='key'){
- if(P&&!rotationBlocked)submit(P,k,dir,source)
+ if(P&&playerActive())submit(P,k,dir,source)
 }
 // Use event time for physical gestures, even if a slow frame delays dispatch.
 function eventTime(e){
@@ -48,7 +57,7 @@ function tapped(k,now){
  return double
 }
 function hold(id,k,target,now=performance.now()){
- const h={id,k,target,start:now,dir:axes(),zone:k,candidate:k,entered:now,last:0,used:false,repeat:now+rules.orbit.podInterval*1000}
+ const h={id,k,target,start:now,dir:axes(),zone:k,candidate:k,entered:now,used:false,repeat:now+rules.orbit.podInterval*1000}
  if(target){
   h.face=target.querySelector('button')
   h.face.classList.add('held')
@@ -72,11 +81,6 @@ function chargeLevel(k){
  for(const h of holds.values())if(h.k===k)result=Math.max(result,charge(h))
  return result
 }
-// Crossing a primary button en route to an arc takes less time than a deliberate hold.
-function dwell(h){
- const cfg=rules.input
- return h.candidate==='space'?cfg.boost:['k','j'].includes(h.candidate)?cfg.primary:cfg.arc
-}
 function enterZone(h,zone,now){
  if(zone===h.zone||h.chord)return
  if(h.zone)gesture(h,'leave',now)
@@ -84,8 +88,7 @@ function enterZone(h,zone,now){
  if(zone)gesture(h,'enter',now)
  if(!zone||zone===h.k)return
  h.used=true
- if(h.lastZone===zone&&now-h.last<rules.input.reentry)return
- h.lastZone=zone;h.last=now;h.repeat=now+rules.orbit.podInterval*1000
+ h.repeat=now+rules.orbit.podInterval*1000
  queue(zone==='space'?'shift':zone,axes(),h.id)
 }
 function finishHold(id,cancel=false,now=performance.now()){
@@ -109,7 +112,7 @@ function finishHold(id,cancel=false,now=performance.now()){
  else if(!h.used)queue(h.k,h.dir,id)
 }
 function press(k,now=performance.now()){
- if(keys.has(k)||state!=='play'||rotationBlocked)return
+ if(keys.has(k)||!playerActive())return
  keys.add(k)
  if(['a','d','w','s'].includes(k))direction(k,now)
  else if(k==='g')queue('guard')
@@ -126,7 +129,7 @@ function controls(){
  const now=performance.now()
  let up=false
  for(const h of holds.values()){
-  if(h.candidate!==h.zone&&now-h.entered>=dwell(h))enterZone(h,h.candidate,now)
+  if(h.candidate!==h.zone&&now-h.entered>=rules.input.primary)enterZone(h,h.candidate,now)
   if(h.k==='space'&&!h.recover)up=true
   if(h.zone==='u'&&h.candidate==='u'&&P.id&&now>=h.repeat&&!P.podWait){
    if(!P.pending.some(e=>e.k==='u'))queue('u',axes(),h.id)
@@ -157,20 +160,38 @@ function joystick(e){
  if(dir&&(!stickDir||dir==='w'&&stickDir==='s'))direction(dir,eventTime(e))
  stickDir=dir
 }
-stick.onpointerdown=e=>{if(state!=='play'||rotationBlocked||stickId!==null)return;stickId=e.pointerId;stick.setPointerCapture(e.pointerId);joystick(e)}
+stick.onpointerdown=e=>{if(!playerActive()||stickId!==null)return;stickId=e.pointerId;stick.setPointerCapture(e.pointerId);joystick(e)}
 stick.onpointermove=joystick
 stick.onlostpointercapture=stick.onpointercancel=stick.onpointerup=e=>{if(e.pointerId===stickId){joy={x:0,z:0};stickDir='';stickId=null;nub.style.transform=''}}
 // Both brackets use this rounded outline. Project the whole disc onto the
 // inset outline, so going past a corner still allows sliding along its arc.
 const corner=104,outerRadius=99,arcHeight=300
-function buttonCenter(x,y,radius){
- const pad=buttons.getBoundingClientRect()
+function buttonCenter(x,y,radius,pad){
  const scale=pad.height/arcHeight,c=corner*scale
  const cx=clamp(x,pad.left+c,pad.right-c),cy=clamp(y,pad.top+c,pad.bottom-c)
  const dx=x-cx,dy=y-cy,d=Math.hypot(dx,dy)
  const limit=Math.max(0,outerRadius*scale-radius)
  if(d<=limit)return {x,y}
  return {x:cx+dx*limit/d,y:cy+dy*limit/d}
+}
+// Share path coordinates with the SVG but hit-test entirely in pad space.
+// The captured pointer, moving disc and any HUD overlays cannot mask a target.
+const arcTest=document.createElement('canvas').getContext('2d')
+const arcPaths=[]
+function targetAt(x,y,pad){
+ const scale=arcHeight/pad.height
+ const u=Math.min(x-pad.left,pad.right-x)*scale,v=(y-pad.top)*scale
+ if(u<=corner){
+  const left=x<pad.left+pad.width/2
+  for(const {path,keys} of arcPaths){
+   if(arcTest.isPointInPath(path,u,v))return keys[left?0:1]
+  }
+ }
+ for(const slot of slots){
+  const r=slot.getBoundingClientRect()
+  if(Math.hypot(x-r.left-r.width/2,y-r.top-r.height/2)<=r.width/2)return slot.dataset.hit
+ }
+ return ''
 }
 function drag(e){
  const h=holds.get(e.pointerId)
@@ -179,29 +200,33 @@ function drag(e){
  // offset, even when the thumb starts off-center or the layout changes.
  const home=h.target.getBoundingClientRect()
  const cx=home.left+home.width/2,cy=home.top+home.height/2
- const {x,y}=buttonCenter(e.clientX-h.grabX*home.width,e.clientY-h.grabY*home.height,home.width/2)
+ const pad=buttons.getBoundingClientRect()
+ const {x,y}=buttonCenter(e.clientX-h.grabX*home.width,e.clientY-h.grabY*home.height,home.width/2,pad)
+ const zone=targetAt(x,y,pad)
  // Percentages keep the disc inside the brackets on a landscape resize.
  h.face.style.transform='translate3d('+100*(x-cx)/home.width+'%,'+100*(y-cy)/home.height+'%,0)'
- const el=document.elementFromPoint(x,y)?.closest('[data-zone],[data-hit]')
- const zone=el?.dataset.zone||el?.dataset.hit||''
  if(Math.hypot(x-cx,y-cy)>rules.input.slop){
   h.target.classList.add('dragging')
   if(zone!==h.k)h.used=true
  }
  const now=eventTime(e)
  if(zone!==h.candidate){
-  if(now-h.entered>=dwell(h))enterZone(h,h.candidate,now)
-  if(!zone)enterZone(h,'',now)
-  h.entered=now;h.candidate=zone;h.x=x;h.y=y
- }else if(zone!==h.zone&&['j','k','space'].includes(zone)&&Math.hypot(x-h.x,y-h.y)>rules.input.slop){
+  // Only crossing the other primary needs a deliberate stop. Commit arcs
+  // and Dash on the input event itself, including rapid leave and re-entry.
+  // A delayed move out of a primary is not proof the thumb stopped there.
+  h.entered=performance.now();h.candidate=zone;h.x=x;h.y=y
+  const crossing=zone!==h.k&&(zone==='j'||zone==='k')
+  enterZone(h,crossing?'':zone,now)
+  highlightTargets()
+ }else if(zone!==h.zone&&Math.hypot(x-h.x,y-h.y)>rules.input.slop){
   // A pass through a primary on the way to an arc must settle before it fires.
-  h.entered=now;h.x=x;h.y=y
+  h.entered=performance.now();h.x=x;h.y=y
  }
 }
-buttons.querySelectorAll('[data-hit]').forEach(slot=>{
+slots.forEach(slot=>{
  const k=slot.dataset.hit
  slot.onpointerdown=e=>{
-  if(state!=='play'||rotationBlocked||[...holds.values()].some(h=>h.k===k))return
+  if(!playerActive()||[...holds.values()].some(h=>h.k===k))return
   const home=slot.getBoundingClientRect()
   slot.setPointerCapture(e.pointerId)
   hold(e.pointerId,k,slot,eventTime(e))
@@ -222,12 +247,13 @@ for(const type of ['touchstart','touchmove','gesturestart']){
  touch.addEventListener(type,e=>{if(e.cancelable)e.preventDefault()},{passive:false})
 }
 document.oncontextmenu=e=>e.target.closest('.sheet')!=null
-// The SVG hit shapes and the resource indicators share the same paths.
-for(const [side,top,bottom] of [['left','i','u'],['right','o','l']]){
- const parts=[
-  [top,`M${corner} 5 A${outerRadius} ${outerRadius} 0 0 0 5 ${corner} L5 147 C21 178 72 165 74 142 Q73 71 104 31 Z`,46,87,'格'],
-  [bottom,`M5 152 C21 183 72 170 74 147 Q73 229 104 269 L104 295 A${outerRadius} ${outerRadius} 0 0 1 5 ${arcHeight-corner} Z`,46,223,'射']
- ]
+// Mirrored paths drive hit testing, resource fills and highlights.
+for(const [keys,d,y,text] of [
+ [['i','o'],`M${corner} 5 A${outerRadius} ${outerRadius} 0 0 0 5 ${corner} L5 147 C21 178 72 165 74 142 Q73 71 104 31 Z`,87,'格'],
+ [['u','l'],`M5 152 C21 183 72 170 74 147 Q73 229 104 269 L104 295 A${outerRadius} ${outerRadius} 0 0 1 5 ${arcHeight-corner} Z`,223,'射']
+])arcPaths.push({keys,d,y,text,path:new Path2D(d)})
+for(const [index,side] of ['left','right'].entries()){
+ const parts=arcPaths.map(a=>[a.keys[index],a.d,46,a.y,a.text])
  buttons.insertAdjacentHTML('beforeend',`<svg class="arc ${side}" viewBox="0 0 ${corner} ${arcHeight}" preserveAspectRatio="none" aria-hidden="true">
  ${parts.map(([k,path,x,y,text],i)=>`<path d="${path}" id="zone-${k}" data-zone="${k}"/>
  <clipPath id="clip-${k}"><rect width="${corner}" height="165" y="300" id="fill-${k}"/></clipPath>
