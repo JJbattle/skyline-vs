@@ -1,13 +1,21 @@
 // Physical holds and the buffered commands they produce have separate lifetimes.
 let keys=new Set(),joy={x:0,z:0},stickId=null,lastTap={},stickDir=''
 const holds=new Map(),stick=$('stick'),nub=$('nub')
+const buttons=$('buttons')
+function returnButton(h){
+ if(!h.target)return
+ h.target.classList.remove('dragging')
+ h.face.classList.remove('held')
+ h.face.style.removeProperty('transform')
+ h.face.style.removeProperty('--charge')
+ if(h.target.hasPointerCapture(h.id))h.target.releasePointerCapture(h.id)
+}
 function clearWeaponInputs(){
  if(P?.pending)discardInputs(P,'reset')
  for(const [id,h] of holds){
-  if(h.target?.hasPointerCapture(id))h.target.releasePointerCapture(id)
+  holds.delete(id)
+  returnButton(h)
  }
- holds.clear()
- touch.querySelectorAll('.held').forEach(n=>n.classList.remove('held'))
 }
 function resetInput(){
  if(stickId!==null&&stick.hasPointerCapture(stickId))stick.releasePointerCapture(stickId)
@@ -41,6 +49,10 @@ function tapped(k,now){
 }
 function hold(id,k,target,now=performance.now()){
  const h={id,k,target,start:now,dir:axes(),zone:k,candidate:k,entered:now,last:0,used:false,repeat:now+rules.orbit.podInterval*1000}
+ if(target){
+  h.face=target.querySelector('button')
+  h.face.classList.add('held')
+ }
  holds.set(id,h);gesture(h,'press',now)
  if(k==='space'){
   if(P.reaction){h.recover=true;queue('recover',axes(),id)}
@@ -80,6 +92,7 @@ function finishHold(id,cancel=false,now=performance.now()){
  const h=holds.get(id)
  if(!h)return
  holds.delete(id)
+ returnButton(h)
  if(cancel){
   gesture(h,'cancel',now)
   for(let i=P.pending.length-1;i>=0;i--){
@@ -147,32 +160,61 @@ function joystick(e){
 stick.onpointerdown=e=>{if(state!=='play'||rotationBlocked||stickId!==null)return;stickId=e.pointerId;stick.setPointerCapture(e.pointerId);joystick(e)}
 stick.onpointermove=joystick
 stick.onlostpointercapture=stick.onpointercancel=stick.onpointerup=e=>{if(e.pointerId===stickId){joy={x:0,z:0};stickDir='';stickId=null;nub.style.transform=''}}
+// Both brackets use this rounded outline. Project the whole disc onto the
+// inset outline, so going past a corner still allows sliding along its arc.
+const corner=104,outerRadius=99,arcHeight=300
+function buttonCenter(x,y,radius){
+ const pad=buttons.getBoundingClientRect()
+ const scale=pad.height/arcHeight,c=corner*scale
+ const cx=clamp(x,pad.left+c,pad.right-c),cy=clamp(y,pad.top+c,pad.bottom-c)
+ const dx=x-cx,dy=y-cy,d=Math.hypot(dx,dy)
+ const limit=Math.max(0,outerRadius*scale-radius)
+ if(d<=limit)return {x,y}
+ return {x:cx+dx*limit/d,y:cy+dy*limit/d}
+}
 function drag(e){
  const h=holds.get(e.pointerId)
- if(!h||h.k==='space')return
- const el=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-zone],[data-k]')
- const zone=el?.dataset.zone||el?.dataset.k||''
+ if(!h?.target||h.k==='space')return
+ // The capture slot and its hit area never move. Retain the initial grab
+ // offset, even when the thumb starts off-center or the layout changes.
+ const home=h.target.getBoundingClientRect()
+ const cx=home.left+home.width/2,cy=home.top+home.height/2
+ const {x,y}=buttonCenter(e.clientX-h.grabX*home.width,e.clientY-h.grabY*home.height,home.width/2)
+ // Percentages keep the disc inside the brackets on a landscape resize.
+ h.face.style.transform='translate3d('+100*(x-cx)/home.width+'%,'+100*(y-cy)/home.height+'%,0)'
+ const el=document.elementFromPoint(x,y)?.closest('[data-zone],[data-hit]')
+ const zone=el?.dataset.zone||el?.dataset.hit||''
+ if(Math.hypot(x-cx,y-cy)>rules.input.slop){
+  h.target.classList.add('dragging')
+  if(zone!==h.k)h.used=true
+ }
  const now=eventTime(e)
  if(zone!==h.candidate){
   if(now-h.entered>=dwell(h))enterZone(h,h.candidate,now)
   if(!zone)enterZone(h,'',now)
-  h.entered=now;h.candidate=zone;h.x=e.clientX;h.y=e.clientY
- }else if(zone!==h.zone&&['j','k','space'].includes(zone)&&Math.hypot(e.clientX-h.x,e.clientY-h.y)>rules.input.slop){
+  h.entered=now;h.candidate=zone;h.x=x;h.y=y
+ }else if(zone!==h.zone&&['j','k','space'].includes(zone)&&Math.hypot(x-h.x,y-h.y)>rules.input.slop){
   // A pass through a primary on the way to an arc must settle before it fires.
-  h.entered=now;h.x=e.clientX;h.y=e.clientY
+  h.entered=now;h.x=x;h.y=y
  }
 }
-touch.querySelectorAll('button').forEach(el=>{
- const k=el.dataset.k
- el.onpointerdown=e=>{
+buttons.querySelectorAll('[data-hit]').forEach(slot=>{
+ const k=slot.dataset.hit
+ slot.onpointerdown=e=>{
   if(state!=='play'||rotationBlocked||[...holds.values()].some(h=>h.k===k))return
-  el.setPointerCapture(e.pointerId);el.classList.add('held');hold(e.pointerId,k,el,eventTime(e))
+  const home=slot.getBoundingClientRect()
+  slot.setPointerCapture(e.pointerId)
+  hold(e.pointerId,k,slot,eventTime(e))
+  const h=holds.get(e.pointerId)
+  h.grabX=(e.clientX-home.left)/home.width-.5
+  h.grabY=(e.clientY-home.top)/home.height-.5
  }
- el.onpointermove=drag
- el.onlostpointercapture=el.onpointercancel=el.onpointerup=e=>{
-  if(!holds.has(e.pointerId))return
+ slot.onpointermove=drag
+ slot.onlostpointercapture=slot.onpointercancel=slot.onpointerup=e=>{
+  if(e.type==='lostpointercapture'&&e.target!==slot)return
+  if(holds.get(e.pointerId)?.target!==slot)return
   if(e.type==='pointerup')drag(e)
-  finishHold(e.pointerId,e.type!=='pointerup',eventTime(e));el.classList.remove('held')
+  finishHold(e.pointerId,e.type!=='pointerup',eventTime(e))
  }
 })
 // WebKit otherwise takes over a long press, a pinch or the second tap.
@@ -183,12 +225,12 @@ document.oncontextmenu=e=>e.target.closest('.sheet')!=null
 // The SVG hit shapes and the resource indicators share the same paths.
 for(const [side,top,bottom] of [['left','i','u'],['right','o','l']]){
  const parts=[
-  [top,'M91 5 Q10 42 6 149 C16 180 47 166 46 142 Q48 77 97 28 Z',46,87,'格'],
-  [bottom,'M6 154 C16 185 47 171 46 147 Q47 223 97 272 L91 295 Q10 257 6 154 Z',46,223,'射']
+  [top,`M${corner} 5 A${outerRadius} ${outerRadius} 0 0 0 5 ${corner} L5 147 C21 178 72 165 74 142 Q73 71 104 31 Z`,46,87,'格'],
+  [bottom,`M5 152 C21 183 72 170 74 147 Q73 229 104 269 L104 295 A${outerRadius} ${outerRadius} 0 0 1 5 ${arcHeight-corner} Z`,46,223,'射']
  ]
- $('buttons').insertAdjacentHTML('beforeend',`<svg class="arc ${side}" viewBox="0 0 100 300" preserveAspectRatio="none" aria-hidden="true">
+ buttons.insertAdjacentHTML('beforeend',`<svg class="arc ${side}" viewBox="0 0 ${corner} ${arcHeight}" preserveAspectRatio="none" aria-hidden="true">
  ${parts.map(([k,path,x,y,text],i)=>`<path d="${path}" id="zone-${k}" data-zone="${k}"/>
- <clipPath id="clip-${k}"><rect width="100" height="165" y="300" id="fill-${k}"/></clipPath>
+ <clipPath id="clip-${k}"><rect width="${corner}" height="165" y="300" id="fill-${k}"/></clipPath>
  <use href="#zone-${k}" clip-path="url(#clip-${k})" style="--tint:${i?'#009cab':'#dc632d'}"/>
  <text x="${x}" y="${y}">${text}${side==='left'?'Ⅰ':'Ⅱ'}</text>`).join('')}</svg>`)
 }

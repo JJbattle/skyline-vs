@@ -66,7 +66,7 @@ function menu(i=pick){
  <div class=chooser>${pilots.map((q,j)=>`<button class="pick ${i===j?'on':''}" style="--paint:${j?'#1397d6':'#ea4b31'}" onclick="audio();beep(410,680);menu(${j})" aria-pressed="${i===j}">${q.symbol}${q.name}<small>0${j+1}</small></button>`).join('')}</div></section>
  <div class="row startrow"><button class=primary id=go onclick="start(false)">开始对战 ${arrow}</button><button class=minorBtn id=practice onclick="start(true)">自由训练</button></div>
  <div class="drag row">${icon('M5 8l-3 4 3 4m14-8 3 4-3 4M2 12h20')}拖动旋转机体</div>
- <div class=map><span class=code>V0.2.0　/　P0</span><div class=row>${icon('M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13zM9 9a3 3 0 1 0 6 0 3 3 0 1 0-6 0')}明德书院 · 运动场</div></div></div>`
+ <div class=map><span class=code>V0.2.2　/　CAMPUS</span><div class=row>${icon('M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13zM9 9a3 3 0 1 0 6 0 3 3 0 1 0-6 0')}明德书院 · 运动场</div></div></div>`
 }
 const surface=R.domElement
 surface.onpointerdown=e=>{if(state==='menu'){dragStart=[e.clientX,turned];surface.setPointerCapture(e.pointerId)}}
@@ -88,7 +88,7 @@ function manual(){
  ['H / 双指同按射格','星环僚机援护，每局 5 次'],
  ['Esc / 顶部计时器','暂停、查看招式、重选机体']
  ]
- ui.insertAdjacentHTML('beforeend',`<div id=manual class=shade><section class=sheet><div class="row spread sticky"><h2>操作指南</h2><button class=tool aria-label="关闭" onclick="closeGuide()">${closeIcon}</button></div><p>自动锁定对手。99 秒内优先击破对方，超时比较剩余耐久。手机横屏战斗，左手推摇杆，右手点招式。竖屏时对局暂停，横过手机继续。</p>${rows.map(([a,b])=>'<div class=line><b>'+a+'</b><span>'+b+'</span></div>').join('')}<h3>跨区蓄力</h3><p>按住射击，滑入格斗或任一括号区域即可出招。离开再进入可重复输入，松开时释放已蓄满的招式。绿锁无追踪，红锁有追踪，青色提示可续招。拖到括号上半部出特格，下半部出特射。空槽无招式。</p><h3>赤焰 · 三态换装</h3><p>射击蓄满 2 秒松开，分离为核心。左侧任一区召回空战，右上召回剑战，右下召回炮战。首次投送需 1 秒，之后从停放点飞回。炮战点格斗发射双弹，长按蓄满可照射。拼刀时松开蓄满的射击可花 30 BP 分离反击。</p><h3>星环 · 游击</h3><p>射击蓄满 1.5 秒释放连结光束。左下停留连续部署浮游单元，摇杆回中时随射击联动，有方向时自主追射。50 秒后右下开启 5 秒星燃。格斗命中接前格，推进中前格可双刺。</p><h3>倒地与起身</h3><p>倒地值达 5 强制倒地，无法受身。起身保护中可以移动，主动出招会立即结束保护。</p><button class=primary onclick="closeGuide()">知道了</button></section></div>`)
+ ui.insertAdjacentHTML('beforeend',`<div id=manual class=shade><section class=sheet><div class="row spread sticky"><h2>操作指南</h2><button class=tool aria-label="关闭" onclick="closeGuide()">${closeIcon}</button></div><p>自动锁定对手。99 秒内优先击破对方，超时比较剩余耐久。手机横屏战斗，左手推摇杆，右手点招式。竖屏时对局暂停，横过手机继续。</p>${rows.map(([a,b])=>'<div class=line><b>'+a+'</b><span>'+b+'</span></div>').join('')}<h3>跨区蓄力</h3><p>按住射击，滑入格斗或任一括号区域即可出招。离开再进入可重复输入，松开时释放已蓄满的招式。绿锁无追踪，红锁有追踪，青色提示可续招。拖动射击或格斗按钮，圆心进入括号上半部出特格，下半部出特射。越界后可沿弧滑动，松手归位。空槽无招式。</p><h3>赤焰 · 三态换装</h3><p>射击蓄满 2 秒松开，分离为核心。左侧任一区召回空战，右上召回剑战，右下召回炮战。首次投送需 1 秒，之后从停放点飞回。炮战点格斗发射双弹，长按蓄满可照射。拼刀时松开蓄满的射击可花 30 BP 分离反击。</p><h3>星环 · 游击</h3><p>射击蓄满 1.5 秒释放连结光束。左下停留连续部署浮游单元，摇杆回中时随射击联动，有方向时自主追射。50 秒后右下开启 5 秒星燃。格斗命中接前格，推进中前格可双刺。</p><h3>倒地与起身</h3><p>倒地值达 5 强制倒地，无法受身。起身保护中可以移动，主动出招会立即结束保护。</p><button class=primary onclick="closeGuide()">知道了</button></section></div>`)
 }
 function closeGuide(){$('manual')?.remove()}
 function hud(){
