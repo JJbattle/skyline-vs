@@ -142,7 +142,7 @@
   fresh();E.p.z=-32
   const phases=new Set()
   key('k')
-  for(let i=0;i<50;i++){phases.add(phaseOf(P));tick()}
+  for(let i=0;i<70;i++){phases.add(phaseOf(P));tick()}
   check([...phases].join()==='approach,windup,active,backswing,recovery,free','phase order '+[...phases])
   check(E.hp===600&&Math.abs(P.p.z+11)<.001,'reach cap')
  })
@@ -171,8 +171,28 @@
   fresh();changeForm(P,'blast');key('v');key('c');tick(65)
   check(P.cast?.key==='stream'&&commands(P).at(-1).result==='expired','expired CS fired')
  })
+ test('trial approach, whiff lock, recovery and reset',()=>{
+  for(const id of [0,1]){
+   fresh(id);E.p.z=-35;P.energy=1.5;P.lockBP=1
+   key('k');tick(30)
+   check(Math.abs(P.p.z-3)<1e-6&&P.energy<1e-6&&Math.abs(P.attack.duration-(id?.57:.62))<1e-6,'limited stride')
+   for(let i=0;i<20;i++)key('k')
+   check(P.serial===1&&!P.link,'spam')
+   fresh(id);P.energy=0;P.lockBP=1;E.p.z=.8;key('k');tick(23)
+   check(E.hp<600&&P.p.z===5&&P.attack.connected,'stationary slash')
+   fresh(id);E.p.z=-35;key('k');tick(29);key('shift')
+   check(P.attack&&!P.dash&&Math.abs(P.energy-P.maxBP+12)<1e-6,'early ND')
+   tick(12);if(!P.dash)key('shift')
+   check(P.dash&&!P.attack&&Math.abs(P.energy-P.maxBP+36)<1e-6,'paid ND')
+   fresh(id);check(!P.attack&&P.energy===P.maxBP&&!P.pending.length,'reset')
+  }
+  fresh();changeForm(P,'sword');E.p.z=-35;key('i');tick(48)
+  check(P.energy===90&&Math.abs(P.attack.duration-1.06)<1e-6,'fixed cost and last window')
+  fresh();changeForm(P,'sword');E.p.z=-35;key('sweep');tick(74);key('shift')
+  check(P.attack?.key==='sweep'&&P.attack.duration>=1.309&&!P.dash,'sweep lock')
+ })
  test('whiff, interruption and blocked follow-ups cannot leak',()=>{
-  fresh();E.p.z=-35;key('k');key('k');tick(55)
+  fresh();E.p.z=-35;key('k');key('k');tick(65)
   check(!P.attack&&!P.link&&commands(P).at(-1).result==='miss'&&P.serial===1,'whiff retry')
   fresh();key('k');key('k')
   damage(E,P,[32,10,1],'dummy');key('k');tick(60)
@@ -201,14 +221,14 @@
   fresh(1);P.energy=13;P.lockBP=1
   key('shift');key('step',1);key('i')
   check(P.energy===13&&!P.attack&&!P.dash&&!P.step,'unpaid action')
-  P.lockBP=0;key('k');tick(32);check(P.energy===13&&P.attack,'melee regenerated')
+  P.lockBP=0;key('k');tick(32);check(Math.abs(P.energy-8.65)<1e-6&&P.attack,'melee regenerated')
   tick(40);check(P.energy>13,'no recharge')
   fresh(1);P.energy=15;key('i');check(P.energy===0&&P.attack.key==='cross','special cost')
   fresh();key('j');key('shift',1)
   check(P.cast&&!P.dash,'ND before window')
   until(()=>!!P.dash);check(!P.cast&&P.energy===76&&P.pools.br.n===10&&!shots.length,'ND charge')
-  fresh();key('k');tick(8);key('step',1)
-  check(P.energy===86&&P.step&&P.epoch===1&&!P.attack,'step cancel')
+  fresh();key('k');tick(8);const left=P.energy;key('step',1)
+  check(P.energy===left-14&&P.step&&P.epoch===1&&!P.attack,'step cancel')
   fresh();key('j');tick(12);key('shift',-1);key('u')
   until(()=>P.cast?.key==='reflect')
   check(P.cast.scale===1&&P.cast.route==='natural','ND inherited modifier')
@@ -372,8 +392,8 @@
  })
  test('clash output sets impact and drain, and simultaneous inputs prefer ND',()=>{
   fresh();changeForm(P,'sword');queue('k');submit(E,'k');tick(21)
-  check(clash&&Math.abs(E.energy-(125-9*1.55))<1e-6,'impact')
-  tick(10);check(Math.abs(E.energy-(125-11.7*1.55))<1e-6,'drain')
+  check(clash&&Math.abs(E.energy-(125-(16-E.attack.left)*.75-9*1.55))<1e-6,'impact')
+  tick(10);check(Math.abs(E.energy-(125-(16-E.attack.left)*.75-11.7*1.55))<1e-6,'drain')
   fresh();key('j');tick(12);queue('l');queue('shift',{x:1,z:0});tick(30)
   check(P.epoch===0&&!P.cast&&P.cancels===1&&P.pools.br.n===9,'stale lower priority cancel')
  })

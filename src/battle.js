@@ -313,9 +313,25 @@ function beginAction(b,t,cmd){
  note(b,m.name)
  return route
 }
+function whiffTime(b,a){
+ const r=rules.meleeTrial
+ if(a.move.boost||a.key==='slam'||a.key==='sweep')return r.heavy
+ if(a.kind==='thrust'||a.kind==='dive')return r.thrust
+ if(a.key==='side'||a.key==='side2')return r.side
+ return r[b.form]??r.heavy
+}
 function advanceMelee(b,t,dt){
  const a=b.attack,m=a.move
- a.age+=dt;a.phase=Math.min(1,a.age/a.duration)
+ const last=m.wind+(m.hits.length-1)*m.interval,end=last+m.active
+ a.age+=dt;a.phase=Math.min(1,a.age/(last+m.recovery))
+ if(a.age>end&&a.fired<m.hits.length){
+  a.fired=m.hits.length
+  if(!a.connected){
+   a.whiffEnd=end
+   a.duration=Math.max(a.duration,end+whiffTime(b,a))
+   note(b,'挥空',.36)
+  }
+ }
  const tracking=a.epoch===t.epoch
  if(tracking)a.aim.copy(center(t))
  const delta=a.aim.clone().sub(center(b)),dy=delta.y;delta.y=0
@@ -324,13 +340,22 @@ function advanceMelee(b,t,dt){
  if(tracking&&dist>.01&&(phase==='approach'||phase==='windup'))a.dir.copy(delta).normalize()
  if(phase==='approach'||phase==='windup'||phase==='active'){
   const step=a.kind==='sweep'&&a.age<m.wind-.1?0:Math.min(a.left,Math.max(dist-rules.action.stopAt,0),m.speed*dt)
-  b.p.addScaledVector(a.dir,step);a.left-=step
-  if(a.kind==='spin'&&dist>5)b.p.addScaledVector(new V(-a.dir.z,0,a.dir.x),b.side*dt*rules.action.sideSpeed)
+  const side=a.kind==='spin'&&dist>5?b.side*dt*rules.action.sideSpeed:0
+  const offset=a.dir.clone().multiplyScalar(step).addScaledVector(new V(-a.dir.z,0,a.dir.x),side)
   if(tracking&&dist<m.reach+5){
    const arc=a.kind==='dive'?Math.sin(Math.PI*Math.min(1,a.age/m.wind))*4:0
    const vertical=(m.verticalSpeed??rules.action.verticalSpeed)*dt
-   b.p.y+=clamp(dy+arc,-vertical,vertical);b.vy=0
+   offset.y=clamp(dy+arc,-vertical,vertical);b.vy=0
   }
+  // Bill only attack motion, before gravity, body separation and knockback.
+  const rate=m.boost||a.kind==='sweep'?0:rules.meleeTrial.rate
+  const cost=offset.length()*rate,scale=cost>b.energy?b.energy/cost:1
+  const dest=offset.multiplyScalar(scale).add(b.p)
+  dest.y=clamp(dest.y,0,rules.motion.ceiling)
+  const radius=Math.hypot(dest.x,dest.z)
+  if(radius>45){dest.x*=45/radius;dest.z*=45/radius}
+  b.energy=Math.max(0,b.energy-b.p.distanceTo(dest)*rate)
+  b.p.copy(dest);a.left-=step*scale
  }else if(a.key==='cross'&&a.lastHit&&a.age<a.lastHit+.13)b.p.addScaledVector(a.dir,dt*64)
  if(a.age>=a.duration){b.attack=null;b.lockBP=Math.max(b.lockBP,rules.motion.meleeDelay)}
 }
@@ -339,8 +364,7 @@ function activeHit(b){
  if(!a||attackPhase(a)!=='active')return null
  const since=a.age-a.move.wind-a.fired*a.move.interval
  if(since< -1e-8)return null
- if(since>a.move.active){
-  if(!a.fired)note(b,'挥空',.36)
+ if(since>a.move.active+1e-8){
   a.fired++
   return null
  }
@@ -359,6 +383,7 @@ function strike(b,t,point,breakthrough=false){
  a.fired++
  crescent(b,t,a.kind)
  if(!damage(b,t,m.hits[index],m.name,true,a.scale))return
+ a.connected=true
  if(a.fired===m.hits.length){
   a.lastHit=a.age
   if(!t.down&&b.spec.links[a.key])b.link=a
@@ -429,6 +454,7 @@ function boost(b,cmd,f,right){
  const a=b.attack||b.cast,m=rules.motion
  if(a){
   if(a.move.nd===false||a.age>(a.move.ndEnd??a.duration))return 'closed'
+  if(a.whiffEnd!==undefined&&a.age<a.whiffEnd+rules.meleeTrial.lock)return 'wait'
   if(a.age<a.move.nd)return 'wait'
  }
  const step=cmd.k==='step',cost=boostCost(b,step?m.step:m.nd)

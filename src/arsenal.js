@@ -9,6 +9,8 @@ const rules={
  spawn:28,trainingSpawn:5,trainingRestart:3,limit:180,down:5,minScale:.1,combo:1.25,follow:.55,
  input:{tap:265,guard:340,chord:90,primary:65,slop:9,
         buffer:.3,natural:.09,charged:.56,motion:.17,history:48,capacity:6},
+ // Trial values: BP per world unit and total seconds after the last active window.
+ meleeTrial:{rate:.75,lock:.15,orbit:.30,force:.35,sword:.40,side:.42,thrust:.50,heavy:.60},
  action:{windMin:.045,recover:.065,stopAt:4.2,offset:3.45,body:1.15,sideSpeed:14,
          verticalSpeed:52,meleePause:.037,downPause:.075,cancelWindow:.22,cancelScale:.85},
  hurt:{shot:.21,melee:.46,lift:.63,capture:.48,launch:.22,techAfter:.18,

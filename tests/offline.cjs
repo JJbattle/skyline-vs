@@ -18,6 +18,17 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('assert')
  // Step combat deterministically while leaving the real touch clock running.
  await p.evaluate(()=>{window.requestAnimationFrame=()=>0;soundOn=false;pick=0;start(true)})
  await p.waitForTimeout(300)
+ for(const id of [0,1]){
+  await p.evaluate(id=>{pick=id;start(true);E.p.z=-35},id)
+  const slash=async()=>{await ev('Start','[data-k=k]');await ev('End')}
+  await slash();await tick(30);await slash();await tick(3)
+  assert(await p.evaluate(()=>P.serial===1&&P.attack.whiffEnd&&Math.abs(P.energy-P.maxBP+12)<1e-6))
+  await tick(35);await p.evaluate(()=>{start(true);P.energy=0;P.lockBP=1;E.p.z=.8})
+  await slash();await tick(24)
+  assert(await p.evaluate(()=>P.attack.connected&&E.hp<600&&P.p.z===5))
+ }
+ console.log('touch melee OK')
+ await p.evaluate(()=>{pick=0;start(true)})
  // Simulate a system overlay intercepting the pointer end while dragging to special melee II.
  const shot='[data-k=j]',zone='#zone-o'
  const home=async()=>p.evaluate(()=>{
