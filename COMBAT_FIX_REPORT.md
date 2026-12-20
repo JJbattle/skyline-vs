@@ -1,5 +1,7 @@
 # 晴空交锋 P0 战斗修订验收
 
+**按版本查阅**。旧版结果仅证明当时的测试范围。当前差异和复核入口见 [索引](docs/INDEX.md)。
+
 ## v0.2.3 · 拖拽出招、训练控制和竖向推进条
 
 依据 [任务清单](COMBAT_FIX_TODO.md) 顶部的最新确认项，开发基线为 `289ebf5`。本节覆盖旧报告中与本轮冲突的参数和操作。
@@ -109,6 +111,8 @@ git diff --check
 | 横格接前派生 2 击 > 穿身斩 > CS | 约 205 | 206 |
 
 ## 待设计者复核
+
+> 历史参数快照。首行弧区 38 ms、推进 145 ms、再入 85 ms 已废弃，详见本报告 v0.2.3 及 [规则书](RULES.md) §14。
 
 通用参数见 [src/arsenal.js](src/arsenal.js) 的 `rules`，机体覆盖值和连携边见 `forms`。依据为 [RULES.md](RULES.md)、[星环参考表](MECH_STRIKE_FREEDOM.md) 和 [赤焰设计](MECH_IMPULSE.md)。星环文档列有 [NEXT PLUS 机体页](https://w.atwiki.jp/gundam-nextplus/pages/36.html)、[攻略补充](https://w.atwiki.jp/gundam-nextplus/pages/115.html) 和 [NEXT 社区资料](https://w.atwiki.jp/niseweb_next/pages/72.html)。本次请求机体页时代理返回 HTTP 403，未能独立核实攻略或实机帧数。下列时间、成本与冲突处理均为项目临时实现。
 

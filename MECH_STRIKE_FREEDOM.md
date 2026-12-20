@@ -1,4 +1,6 @@
 # 09.01 强袭自由（原型机体）
+
+游戏内对应 **星环**。本表保留参考名与目标数据。双锁不在当前 1V1 范围，实际映射见 [操作指南](README.md)，校准状态见 [差异表](docs/INDEX.md)。
 基准：PSP Gundam vs. Gundam NEXT PLUS 普通可操作机体。规则沿用 RULES.md；不混用 BOSS 或 EXVS 数据。仅设计文档。
 
 ## 定位与配置
