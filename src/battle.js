@@ -142,7 +142,19 @@ function swept(from,to,point,radius){
  if(from.equals(to))return point.distanceTo(from)<=radius
  return new T.Line3(from,to).closestPointToPoint(point,true,zero()).distanceTo(point)<=radius
 }
+// Predict only vertical drift after a pod hit. Collision still uses the real target.
+function volleyIntercept(t,origin,target,speed){
+ const flight=origin.distanceTo(target)/speed
+ const hang=t.reaction==='float'?Math.min(t.stun,flight):0
+ const fall=flight-hang,g=t.seed?rules.orbit.gravity:1
+ const dy=t.vy*flight-g*(14*hang*(flight-hang/2)+t.spec.gravity*fall*fall/2)
+ const aim=target.clone()
+ aim.y+=clamp(t.p.y+dy,0,rules.motion.ceiling)-t.p.y
+ return aim
+}
 function fireBolt(b,t,origin,m,target,tracking,scale=1,slant=0){
+ if(tracking&&m===b.spec.moves.link&&t.chainTime&&t.lastHit===b.spec.moves.volley.name)
+  target=volleyIntercept(t,origin,target,m.speed)
  const v=target.clone().sub(origin).normalize().applyAxisAngle(axis,slant).multiplyScalar(m.speed)
  const width=m.radius*1.24,o=glow(origin,b.id?cyan:gold,width,width,m.returning?.62:m.radius*6)
  o.lookAt(origin.clone().add(v))

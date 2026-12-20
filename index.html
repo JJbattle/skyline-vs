@@ -1627,7 +1627,7 @@ function menu(i=pick){
  <div class=chooser>${pilots.map((q,j)=>`<button class="pick ${i===j?'on':''}" style="--paint:${j?'#1397d6':'#ea4b31'}" onclick="audio();beep(410,680);menu(${j})" aria-pressed="${i===j}">${q.symbol}${q.name}<small>0${j+1}</small></button>`).join('')}</div></section>
  <div class="row startrow"><button class=primary id=go onclick="start(false)">开始对战 ${arrow}</button><button class=minorBtn id=practice onclick="start(true)">自由训练</button></div>
  <div class="drag row">${icon('M5 8l-3 4 3 4m14-8 3 4-3 4M2 12h20')}拖动旋转机体</div>
- <div class=map><span class=code>V0.3.2　/　CAMPUS</span><div class=row>${icon('M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13zM9 9a3 3 0 1 0 6 0 3 3 0 1 0-6 0')}明德书院 · 运动场</div></div></div>`
+ <div class=map><span class=code>V0.3.3　/　CAMPUS</span><div class=row>${icon('M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13zM9 9a3 3 0 1 0 6 0 3 3 0 1 0-6 0')}明德书院 · 运动场</div></div></div>`
 }
 const surface=R.domElement
 surface.onpointerdown=e=>{if(state==='menu'){dragStart=[e.clientX,turned];surface.setPointerCapture(e.pointerId)}}
@@ -2378,7 +2378,19 @@ function swept(from,to,point,radius){
  if(from.equals(to))return point.distanceTo(from)<=radius
  return new T.Line3(from,to).closestPointToPoint(point,true,zero()).distanceTo(point)<=radius
 }
+// Predict only vertical drift after a pod hit. Collision still uses the real target.
+function volleyIntercept(t,origin,target,speed){
+ const flight=origin.distanceTo(target)/speed
+ const hang=t.reaction==='float'?Math.min(t.stun,flight):0
+ const fall=flight-hang,g=t.seed?rules.orbit.gravity:1
+ const dy=t.vy*flight-g*(14*hang*(flight-hang/2)+t.spec.gravity*fall*fall/2)
+ const aim=target.clone()
+ aim.y+=clamp(t.p.y+dy,0,rules.motion.ceiling)-t.p.y
+ return aim
+}
 function fireBolt(b,t,origin,m,target,tracking,scale=1,slant=0){
+ if(tracking&&m===b.spec.moves.link&&t.chainTime&&t.lastHit===b.spec.moves.volley.name)
+  target=volleyIntercept(t,origin,target,m.speed)
  const v=target.clone().sub(origin).normalize().applyAxisAngle(axis,slant).multiplyScalar(m.speed)
  const width=m.radius*1.24,o=glow(origin,b.id?cyan:gold,width,width,m.returning?.62:m.radius*6)
  o.lookAt(origin.clone().add(v))

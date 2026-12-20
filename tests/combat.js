@@ -425,6 +425,15 @@
    tick(85);check(E.forced&&E.hits>5,'missed finish '+E.hits+' '+E.sum)
   }
  })
+ test('late red-lock CS intercepts falling volley target',()=>{
+  for(const dist of [36,42,47]){
+   fresh(1);P.p.z=dist/2;E.p.z=-dist/2
+   submit(P,'u',{},'volley');tick(200)
+   check(E.hits===5&&redLock(P,E),'volley setup '+dist)
+   submit(P,'c');tick(90)
+   check(E.forced&&E.hits===6&&E.lastHit===P.spec.moves.link.name,'miss at '+dist)
+  }
+ })
  test('parry direction, movement and blink priority',()=>{
   fresh(1);P.gauge=50;key('l');key('o');submit(E,'j');tick(30)
   check(P.hp===600&&P.blink&&P.guard,'parry spent blink '+JSON.stringify([P.guard,P.hp,P.blink,P.seed,P.history,P.base.rotation]))
