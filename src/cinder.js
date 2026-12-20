@@ -1,0 +1,309 @@
+// One vertex-coloured mesh per rigid part. Bake studio shading once, as for Orbit.
+// All three forms are constructed at startup. A switch only reparents existing nodes.
+function cinderRobot(){
+ const base=group(S),body=group(base),shadow=ring(S,0,.07,0,1.89,1.89,0x101629)
+ shadow.material.transparent=true;shadow.material.opacity=.29
+ const material=new T.MeshBasicMaterial({vertexColors:true})
+ const colors=cinderPalette.map(hex=>new T.Color(parseInt(hex,16)))
+ const va=new V(),vb=new V(),PI=Math.PI,sin=Math.sin,smooth=T.MathUtils.smoothstep
+ function makeRig(mode,parent){
+  const rig={},parts=cinderParts(mode),nodes=[]
+  for(const part of parts){
+   const {name,p,t}=part,ref=parts[part.parent]
+   const node=group(ref?nodes[part.parent]:parent)
+   node.position.fromArray(p)
+   if(ref)node.position.sub(va.fromArray(ref.p))
+   node.name=name;rig[name]=node;nodes.push(node)
+   if(!t.length)continue
+   const v=new Float32Array(t.length*9),c=new Uint8Array(v.length)
+   let i=0
+   for(const [index,a,b,d] of t){
+    va.fromArray(b).sub(vb.fromArray(a))
+    vb.set(d[0]-a[0],d[1]-a[1],d[2]-a[2])
+    const n=va.cross(vb).normalize(),col=colors[index]
+    const key=Math.max(0,-.48*n.x+.73*n.y+.48*n.z)
+    const edge=Math.max(0,.85*n.x+.32*n.y-.43*n.z)
+    const shade=index>=5&&index!==14?.87+.25*key:.59+.22*n.y+.35*key+.23*edge
+    for(const point of [a,b,d]){
+     v.set(point,i)
+     c[i++]=Math.min(255,Math.round(255*col.r*shade))
+     c[i++]=Math.min(255,Math.round(255*col.g*shade))
+     c[i++]=Math.min(255,Math.round(255*col.b*shade))
+    }
+   }
+   const geo=new T.BufferGeometry()
+   geo.setAttribute('position',new T.BufferAttribute(v,3))
+   geo.setAttribute('color',new T.BufferAttribute(c,3,true))
+   mesh(node,geo,material,0,0,0)
+  }
+  rig.root=nodes[0]
+  return rig
+ }
+ const forms3d={force:makeRig(0,body),sword:makeRig(1,body),blast:makeRig(2,body)}
+ const b={id:0,base,p:base.position,body,shadow,pose,bindRack,selectVisual,resetVisual}
+ const jet=b.jet=group(base,0,3.2,0),craft=makeRig(3,jet).root
+ craft.rotation.x=-PI/2
+ const nose=forms3d.force.Core_Nose.clone()
+ craft.add(nose);nose.position.set(0,-.994,-.161);nose.scale.set(1.54,1.86,1.58)
+ const sides=['R','L']
+ const glowMat={}
+ function light(parent,x,y,z,w,h,d,color){
+  const m=glowMat[color]??=new T.MeshBasicMaterial({color})
+  const o=mesh(parent,cube,m,x,y,z);o.scale.set(w,h,d);return o
+ }
+ function exhaust(parent,x,y,z,color){
+  const node=group(parent,x,y,z)
+  light(node,0,0,-.26,.158,.158,.56,color)
+  light(node,0,0,-.59,.071,.071,.47,0xc6ffff)
+  return node
+ }
+ const coreJets=[-1,1].map(s=>exhaust(jet,s*.54,0,-1.38,s<0?red:cyan))
+ const coreFlash=light(jet,0,0,1.956,.115,.115,.37,0xffef81)
+ // A common local +Z blade axis drives the tip trail, guard and charged extension.
+ function weapon(rig,lr,s,form){
+  const hand=rig['Wrist_'+lr],pivot=group(hand,0,-.025,.158)
+  pivot.name='Edge_'+lr
+  if(form==='sword'){
+   const blade=rig['FlameBlade_'+lr]
+   pivot.add(blade);blade.position.set(0,0,0)
+   // Undo the sample's grip cant before rotating its -Y blade onto +Z.
+   blade.quaternion.setFromEuler(new T.Euler(-.075,0,s*.605,'ZXY')).invert()
+   blade.quaternion.premultiply(new T.Quaternion().setFromAxisAngle(new V(1,0,0),-PI/2))
+  }else{
+   const lance=form==='blast'
+   light(pivot,0,0,-.08,.134,.134,.64,ink)
+   light(pivot,0,0,.22,.32,.16,.09,white)
+   light(pivot,0,0,1.34,.112,.092,2.31,lance?0x269eff:0xff6044)
+   light(pivot,0,0,1.375,.044,.122,2.37,0xfffced)
+   if(lance){
+    light(pivot,0,0,-.7,.083,.083,1.09,blue)
+    for(const j of [-1,1])light(pivot,.105*j,0,2.25,.085,.076,.56,cyan).rotation.y=-j*.38
+   }
+  }
+  return pivot
+ }
+ for(const [form,r] of Object.entries(forms3d)){
+  r.mount=group(r.Torso,...r.Backpack.position.toArray())
+  r.mount.name='PackSocket'
+  r.list=sides.map((lr,j)=>{
+   const s=j?1:-1,edge=weapon(r,lr,s,form)
+   const nozzle=r['Thruster_'+lr],gun=r['WaveCannon_'+lr]
+   const jet=nozzle?exhaust(nozzle,.024*s,-.03,-.75,j?cyan:red):null
+   const cannon=gun?group(gun,0,0,0):null
+   if(cannon){
+    cannon.rotation.set(.124,0,-s*.196)
+    light(cannon,0,3.13,0,.287,.521,.29,cyan)
+   }
+   const emitter=light(r.Torso,s*.365,.594,.615,.103,.05,.047,
+    form==='sword'||form==='force'&&s<0?0xff8066:cyan)
+   const port=r['Missiles_'+lr]
+   const salvo=port?light(port,0,0,.656,.167,.167,.279,cyan):null
+   return {s,emitter,salvo,hip:r['Hip_'+lr],knee:r['Knee_'+lr],foot:r['Foot_'+lr],
+    arm:r['Shoulder_'+lr],elbow:r['Elbow_'+lr],hand:r['Wrist_'+lr],edge,jet,gun,cannon,
+    wing:r['Wing_'+lr],disc:r['Boomerang_'+lr],missiles:r['Missiles_'+lr]}
+  })
+  r.tip=group(r.list[0].edge,0,0,form==='sword'?2.36:2.55)
+  r.tip.name='BladeTip'
+  if(form==='sword'){
+   r.Rifle_R=forms3d.force.Rifle_R.clone(false)
+   r.Rifle_R.add(forms3d.force.Rifle_R.children[0].clone())
+   r.Wrist_R.add(r.Rifle_R)
+  }
+  r.rifle=r.Rifle_R
+  if(r.rifle){
+   r.muzzle=group(r.rifle,-.41,-.876,.859)
+   light(r.muzzle,0,0,.102,.114,.127,.431,0xffff9d)
+  }
+  r.packThrust=[-1,1].map(s=>exhaust(r.Backpack,.285*s,-.216,-.431,form==='sword'?red:cyan))
+ }
+ // The pack mesh actually leaves its socket. Parked swords are instanced copies
+ // of the wielded pair, with geometry and materials shared, never collidable.
+ function bindRack(rack){
+  const r=forms3d[rack.form]
+  rack.o.name='Rack_'+rack.form
+  rack.o.add(r.Backpack);r.Backpack.position.set(0,0,0)
+  r.rack=rack
+  if(rack.form==='sword')for(const a of r.list){
+   a.stowed=a.edge.clone();r.Backpack.add(a.stowed)
+   a.stowed.position.set(a.s*.46,.564,-.423)
+   a.stowed.rotation.set(PI/2,0,a.s*.281,'ZXY')
+  }
+ }
+ let rig=forms3d.force,join=0,depart=0,lastAttack=null
+ function resetVisual(){
+  join=depart=0;lastAttack=null
+  jet.rotation.set(0,0,0)
+ }
+ function selectVisual(form){
+  const core=form==='core'
+  join=!core&&jet.visible?.21:0
+  depart=core?.18:0
+  lastAttack=null
+  rig=forms3d[core?'force':form]
+  for(const r of Object.values(forms3d))r.root.visible=!core&&r===rig
+  b.pack=rig.mount;b.tip=rig.tip;b.muzzle=rig.muzzle||rig.WaveCannon_R
+  b.arms=rig.list.map(a=>a.arm);b.legs=rig.list.map(a=>a.hip)
+ }
+ function updateRack(r,menu,time,boost,air,aim,recoil,charging,thrown){
+  const {rack,Backpack:pack}=r
+  const mounted=menu||rack.state==='mounted'
+  if(!mounted&&!rack.o.visible)return
+  const parked=rack.state==='parked',travel=!mounted&&!parked
+  const sword=r===forms3d.sword
+  pack.position.set(0,mounted?0:parked&&sword?.81:0,mounted?-join*5:0)
+  pack.rotation.x=travel?(sword?-PI/2:.08):0
+  for(const a of r.list){
+   if(a.wing){
+    a.wing.rotation.z=a.s*(mounted?.043*sin(time*2)+(boost?.18:0):travel?.29:0)
+    a.jet.visible=travel||mounted&&(boost||air||menu)
+    a.jet.scale.z=(boost||travel?1.72:.61)+.092*sin(31*time)
+   }
+   if(a.gun){
+    // Pivot the asymmetric barrel about its trunnion and keep the muzzle clear of the ear.
+    const level=mounted?aim:parked?0:1
+    a.gun.position.y=.123+.52*level
+    a.gun.rotation.set(1.447*level,0,.196*a.s*level,'XZY')
+    a.gun.position.z=-.33-(mounted?.155*recoil*level:0)
+    a.cannon.visible=mounted&&level>.6&&recoil>.48
+    a.missiles.rotation.x=parked?-.13:0
+   }
+   if(a.disc){
+    a.disc.visible=!mounted||!thrown
+    a.stowed.visible=!mounted
+   }
+  }
+  for(const f of r.packThrust){
+   f.visible=!r.Wing_L&&(travel||mounted&&(boost||air||charging))
+   f.scale.z=travel||boost?1.51:.53
+  }
+ }
+
+ // Sample the public action clocks only. No mesh, joint or trail feeds back into hit tests.
+ const q=new T.Quaternion()
+ function aimEdge(a,yaw,pitch,roll){
+  q.copy(rig.Pelvis.quaternion).multiply(rig.Torso.quaternion)
+   .multiply(a.arm.quaternion).multiply(a.elbow.quaternion).multiply(a.hand.quaternion)
+  a.edge.rotation.set(pitch,yaw,roll,'YXZ')
+  a.edge.quaternion.premultiply(q.invert())
+ }
+ function pose({time=0,dt=0,menu=false,move=0,strafe=0,air=false,boost=false,
+  split=0,fire=0,hit=0,down=0,kind='',phase=0,guard=false,side=1}={}){
+  if(menu){
+   const o=rig.rack.o
+   if(o.parent!==rig.mount){rig.mount.add(o);o.position.set(0,0,0);o.rotation.set(0,0,0)}
+   o.visible=true
+  }
+  shadow.position.set(base.position.x,.07,base.position.z)
+  shadow.scale.setScalar(Math.max(.36,1-base.position.y*.027))
+  join=Math.max(0,join-dt);depart=Math.max(0,depart-dt)
+  const action=menu?null:b.attack,cast=menu?null:b.cast,key=cast?.key
+  const sword=rig===forms3d.sword,blast=rig===forms3d.blast
+  const busy=!!b.reaction||menu||!b.hp||!!b.respawn
+  const player=!busy&&b===P&&controller(b)==='player'
+  let charge=0
+  if(player&&sword){
+   for(const h of holds.values())if(!h.blocked)charge=Math.max(charge,swordCharge(h))
+  }else if(!busy&&sword&&b.aiFollow?.key==='sweep'){
+   charge=1-smooth(b.aiFollow.at-combatTime,0,rules.comboShot.sweepCharge)
+  }
+  const detach=key==='detach'?1:player?chargeLevel('j'):!busy?Math.min(1,b.aiCharge/rules.pack.charge):0
+  const firing=key==='heavy'||key==='stream'
+  const aim=firing?(.5+.5*smooth(cast.age,0,cast.move.wind))*(1-smooth(cast.age,cast.duration-.14,cast.duration))
+    :blast&&player?chargeLevel('k'):0
+  const recoil=Math.min(1,fire*1.14)
+  const thrown=sword&&shots.some(shot=>shot.b===b&&shot.m===forms.sword.moves.twin)
+  for(const r of Object.values(forms3d)){
+   updateRack(r,menu&&r===rig,time,boost,air,aim,recoil,charge,thrown)
+  }
+  if(!body.visible){
+   jet.rotation.x=.78*depart/.18+(boost?.12:0)-.12*hit
+   jet.rotation.z=-strafe*.64
+   jet.scale.setScalar(.99-.29*depart/.18)
+   coreFlash.visible=fire>.57
+   for(const f of coreJets)f.scale.z=(boost?2.1:1.04)+.12*sin(time*32)
+   return
+  }
+  if(action!==lastAttack){b.prevTip=null;lastAttack=action}
+  const stride=sin(time*12)*Math.min(1,Math.hypot(move,strafe)),pulse=sin(time*2.47)
+  const fall=Math.min(1,down*3.7),stun=Math.min(1,hit*2)
+  const sweep=kind==='sweep',spin=kind==='spin',thrust=kind==='thrust'
+  const cut=kind==='cut'||kind==='back'||kind==='burst',back=kind==='back'
+  const overhead=kind==='finish'||kind==='dive',rise=kind==='rise'
+  const atk=kind?Math.min(1,phase*6,(1-phase)*4.5):0
+  const swing=sweep?smooth(action.age,action.move.wind-.11,action.move.wind+.11):smooth(phase,.21,.71)
+  const arc=(swing*2-1)*(back?-1:1),prep=guard||kind?0:charge
+  const turn=spin?side*PI*2*smooth(phase,0,.8):cut||sweep?arc*.93*atk:0
+  const crouch=sweep?atk*(.3+.36*(1-swing)):prep*.38
+  const run=Math.abs(stride),lock=cast?Math.min(1,cast.age*14,(cast.duration-cast.age)*11):0
+  const {Pelvis:hip,Torso:torso,Helmet:head}=rig
+  hip.position.y=2.42+(menu?.042*pulse:0)+.084*run+.072*atk-1.36*fall-crouch-.17*join
+  hip.rotation.set(-1.44*fall-.24*stun+(boost?.43:0)+.109*move+.091*atk,0,-strafe*(boost?.32:.108)+stun*.12)
+  torso.position.y=.3+split*1.45+join*2.15
+  torso.rotation.set(-.08*stun+.064*run+.51*crouch+(overhead?.39*arc:rise?-.24*arc:thrust?.32:0)*atk,
+   turn+.086*stride+(menu?.114:0)-prep*.54,(cut?.14:rise?.215:0)*atk)
+  head.rotation.set(-hip.rotation.x*.31-.56*torso.rotation.x+(menu?.096:.017*pulse),spin?0:-torso.rotation.y*.61,-torso.rotation.z*.41)
+  rig.Core_Nose.position.z=.45+join*1.5+.099*detach
+  if(blast)rig.Optic_L.rotation.x=.68*(1-aim)
+  if(rig.rifle){
+   rig.rifle.visible=!kind&&!guard&&(!sword||key==='burst')
+   rig.muzzle.visible=rig.rifle.visible&&fire>.64
+  }
+  if(rig.Shield_L)rig.Shield_L.visible=key!=='reflect'||!cast.fired
+  for(const a of rig.list){
+   const {s,arm,elbow,hand,edge}=a,right=s<0
+   a.emitter.visible=detach>.16||key==='rapid'&&fire>.64
+   a.emitter.scale.x=.062+.152*detach
+   if(a.salvo){
+    const index=cast?.fired-1
+    a.salvo.visible=(key==='pair'||key==='salvo')&&index>=0&&right===(index%2===0)&&
+     cast.age-cast.move.wind-index*cast.move.interval<.082
+    if(a.salvo.visible)a.salvo.position.set(.143*(index&2?1:-1),.143*(index&4?1:-1),.66)
+   }
+   const lift=air||boost?(right?.86:.22):Math.max(0,-stride*s)*.46
+   a.hip.rotation.set(.02+(boost?.41:0)+stride*.51*s-lift+(right?-.55:.23)*atk+.31*fall+.14*stun-(right?1.1:.53)*crouch,
+    s*.055,s*(.036+.048*run+.108*atk+.11*crouch))
+   a.knee.rotation.x=lift*.69+Math.max(0,s*stride)*.32+.29*atk+.054+(right?1.36:.85)*crouch
+   a.foot.rotation.x=(air||boost?.29:0)-.12*run-.31*crouch
+   let ax=.172*s*stride+(boost?.47:0)+.036*pulse,ay=0,az=s*(.081+.021*pulse+stun*.4),ex=-.16
+   if(menu){ax+=right?.38:.24;ex-=right?.55:.19;az+=s*.143}
+   if(right&&rig.rifle?.visible){
+    ax-=.66*lock;ex-=.26*lock;ay+=.39*lock
+    rig.rifle.rotation.z=.58*lock
+   }
+   if(key==='lance'&&right){ax-=lock*(2.56-1.36*smooth(cast.age,0,cast.move.wind));ay+=lock*.28}
+   if(key==='reflect'&&!right||key==='twin'||key==='arc'&&right){
+    ax-=1.19*lock;az+=s*.382*lock
+   }
+   if(key==='rapid'||key==='salvo'||key==='pair'||firing){az+=s*.26*lock;ex-=lock*.36}
+   if(kind&&(right||sword||spin)){
+    ax+=((rise?-.93-arc*.78:overhead?-1.53+arc*.89:sweep?-1.09:-1.26)-ax)*atk
+    ex-=(thrust?.63*(1-swing):.17)*atk
+    ay+=(cut||sweep?.32*arc:spin?s*.63:.13)*atk
+    az+=s*(spin?.85:.2)*atk
+   }
+   if(prep&&right){ax-=prep*.76;ay-=.8*prep;ex-=.42*prep}
+   if(guard){ax=-1.13+.31*s*sin(time*16);ay=-s*.53;az=-s*.22;ex=-.51}
+   arm.rotation.set(ax+stun*.23,ay,az,'YZX')
+   elbow.rotation.x=ex
+   hand.rotation.set(0,0,0)
+   edge.visible=sword?(!rig.rifle.visible||!right)&&(!sweep||right):
+     !!kind&&(right||spin)||key==='lance'&&right&&!cast.fired
+   if(!edge.visible)continue
+   const size=sweep&&right?1+atk*(rules.comboShot.reach-4)/2.36:blast?1.44:1+.48*atk+.44*prep
+   edge.scale.set(sweep?1.34:1,1,size)
+   if(guard){
+    aimEdge(a,-s*(.92+.47*sin(time*18)),.83*s*Math.cos(time*18),s*.37)
+   }else if(kind){
+    const yaw=sweep?arc*rules.comboShot.halfAngle:cut?arc*.67:spin?s*1.1:0
+    const pitch=overhead?arc*1.06:rise?-arc*1.16:sweep?-.12:thrust?0:-.21
+    aimEdge(a,yaw,pitch,PI*.5)
+   }else if(key==='lance'){
+    aimEdge(a,0,-.3,0)
+   }else{
+    edge.rotation.set(PI/2-.075-.37*prep,0,s*(.61+prep*.23),'ZXY')
+   }
+  }
+ }
+ selectVisual('force')
+ return b
+}

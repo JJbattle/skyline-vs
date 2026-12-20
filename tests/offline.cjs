@@ -7,6 +7,7 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('assert')
  await p.goto(require('url').pathToFileURL(require('path').resolve('index.html')).href)
  assert(await p.evaluate(()=>R.info.render.triangles>0&&!R.getContext().isContextLost()))
  const tests=await p.evaluate('('+fs.readFileSync('tests/combat.js','utf8')+')()');console.log('passed',tests.length)
+ console.log(await p.evaluate('('+fs.readFileSync('tests/cinder.js','utf8')+')()'))
  const cdp=await p.context().newCDPSession(p)
  const ev=async(kind,sel)=>{
  let a=[]

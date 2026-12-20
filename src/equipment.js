@@ -17,23 +17,6 @@ function airframe(parent,color){
 }
 function rack(form){
  const o=group(S),color={force:gold,sword:red,blast:cyan}[form]
- box(o,0,0,0,1.45,1.65,1.14,ink)
- box(o,0,0,-.59,.63,.92,.16,color)
- for(const s of [-1,1]){
-  const arm=group(o,s*.74,0,0)
-  if(form==='blast'){
-   box(arm,s*.85,.9,.96,.7,.81,4.55,ink)
-   box(arm,s*.85,.9,1.24,.76,.42,3.46,white)
-   box(arm,s*.85,.9,3.24,.5,.52,.18,cyan)
-   box(arm,s*.85,.9,-.84,.84,1.02,1.27,blue)
-  }else{
-   arm.rotation.z=-s*(form==='sword'?.53:1.12)
-   box(arm,0,.54,0,.66,3,.61,ink)
-   box(arm,0,1.92,0,.49,2.5,.44,form==='sword'?white:red)
-   box(arm,0,2.39,-.25,.21,2.31,.14,color)
-   box(arm,0,.55,0,1.06,.25,.68,color)
-  }
- }
  const marker=ring(S,0,.09,0,2.85,.12,color)
  return {form,o,marker,p:o.position}
 }
@@ -45,9 +28,11 @@ for(const b of bots){
   })
   b.wingman=airframe(S,blue);b.wingman.visible=false
  }else{
-  b.jet=airframe(b.base,red);b.jet.position.y=3.2;b.jet.visible=false
+  b.jet.visible=false
   b.racks=['force','sword','blast'].map(rack)
-  for(const r of b.racks)r.o.visible=r.marker.visible=false
+  for(const r of b.racks){
+   b.bindRack(r);r.o.visible=r.marker.visible=false
+  }
  }
 }
 function resetGear(b){
@@ -56,7 +41,7 @@ function resetGear(b){
   b.wingman.visible=false
   for(const d of b.drones){d.mode=null;d.o.visible=false;d.pod.visible=true}
  }else{
-  b.jet.visible=false
+  b.jet.visible=false;b.resetVisual()
   for(const r of b.racks){
    S.add(r.o);r.o.visible=r.marker.visible=false;r.state='reserve'
   }
@@ -69,11 +54,12 @@ function changeForm(b,form){
  b.attack=b.cast=b.link=null;b.fire=b.split=b.dash=b.step=b.aiCharge=0
  if(b===P)clearWeaponInputs()
  if(b.id)return
+ b.selectVisual(form)
  b.body.visible=form!=='core';b.jet.visible=!b.body.visible
  const rack=b.racks.find(r=>r.form===form)
  if(!rack)return
- b.pack.add(rack.o);rack.p.set(0,-.35,-.45);rack.o.rotation.set(0,0,0)
- rack.state='mounted';rack.o.visible=form!=='force';rack.marker.visible=false
+ b.pack.add(rack.o);rack.p.set(0,0,0);rack.o.rotation.set(0,0,0)
+ rack.state='mounted';rack.o.visible=true;rack.marker.visible=false
 }
 function detachPack(b,dir){
  const r=b.racks.find(r=>r.state==='mounted')

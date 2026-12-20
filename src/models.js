@@ -1,5 +1,6 @@
 // Armature and original panel geometry. One vertex-colored mesh per articulated link.
 function robot(id){
+if(!id)return cinderRobot()
 const base=group(S),body=group(base,0,3),torso=group(body),head=group(torso,0,2.15,.04),pack=group(torso,0,1.32,-.98)
 const legs=[],knees=[],arms=[],elbows=[],pods=[],wings=[],jets=[],blades=[],feet=[]
 const I=0x101629, D=0x232c41, F=0x47526c, M=0x8798b2,W=0xf4f8ff,B=0xbacde2,

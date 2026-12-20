@@ -28,6 +28,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, dir
     assert not errors, errors
     print(f'{len(results)} combat checks passed')
     assert page.evaluate('R.info.render.triangles > 0 && !R.getContext().isContextLost()')
+    print(page.evaluate((root / 'tests/cinder.js').read_text(encoding='utf-8')), flush=True)
     page.tap('#practice')
     client = page.context.new_cdp_session(page)
 

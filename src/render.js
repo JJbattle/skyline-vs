@@ -42,7 +42,7 @@ function drawBattle(dt){
   const down=b.reaction==='rising'?b.stun/rules.hurt.rise/3.7:b.down
   b.pose({time:combatTime,dt,move:b.walk,strafe:b.strafe,air:b.p.y>.25,guard:b.guard>0,boost:!!(b.dash||b.step),mode:b.form==='sword'?2:b.form==='force'?1:0,split:Math.sin(Math.PI*b.split/.46),fire:b.fire/.21,hit:b.hit/.19,down,kind:a?.kind||'',phase:a?.phase||0,special:b.seed?.5:0,side:b.side})
   if(!freeze&&!clash&&!restartIn&&state==='play')bladePath(b)
-  if(b.jet?.visible)b.jet.rotation.z=-b.strafe*.64
+
  }
  camera(dt);drawHud()
 }
