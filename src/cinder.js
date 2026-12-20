@@ -23,7 +23,7 @@ function cinderRobot(){
     const n=va.cross(vb).normalize(),col=colors[index]
     const key=Math.max(0,-.48*n.x+.73*n.y+.48*n.z)
     const edge=Math.max(0,.85*n.x+.32*n.y-.43*n.z)
-    const shade=index>=5&&index!==14?.87+.25*key:.59+.22*n.y+.35*key+.23*edge
+    const shade=index>=5&&index<=16&&index!==14?.87+.25*key:.59+.22*n.y+.35*key+.23*edge
     for(const point of [a,b,d]){
      v.set(point,i)
      c[i++]=Math.min(255,Math.round(255*col.r*shade))

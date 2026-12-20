@@ -23,6 +23,17 @@
   check(P.jet.visible&&!P.body.visible&&part('CoreWing'),'核心')
  }
  try{
+  // Check the actual armour colours on both sides without depending on part order.
+  const panels=new Map(cinderParts(0).map(p=>[p.name,new Set(p.t.map(([i])=>cinderPalette[i]))]))
+  const paint=(name,...colors)=>check(colors.every(c=>panels.get(name)?.has(c)),'空战配色 '+name)
+  paint('Helmet','e32032','20f6ff')
+  paint('Torso','1954bf','ffbe29','e32032')
+  paint('Shield_L','e32032','ffbe29')
+  for(const side of ['L','R']){
+   paint('Wing_'+side,'1b2842','e32032')
+   paint('Foot_'+side,'e32032')
+   paint('Knee_'+side,'ffbe29')
+  }
   fresh();render();mounted('force','Wing_R')
   const [wing,blade,gun]=P.racks
   const force=part('Wing_R'),base=P.p.clone(),centerBefore=center(P)
