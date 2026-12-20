@@ -1,4 +1,4 @@
-# 晴空交锋 · SKYLINE VS　v0.3.0 试玩版
+# 晴空交锋 · SKYLINE VS　v0.3.1 试玩版
 
 [文档索引](docs/INDEX.md) · [开发规范](AGENTS.md) · [测试与验收](docs/TESTING.md)
 

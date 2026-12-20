@@ -17,6 +17,45 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('assert')
  // Step combat deterministically while leaving the real touch clock running.
  await p.evaluate(()=>{window.requestAnimationFrame=()=>0;soundOn=false;pick=0;start(true)})
  await p.waitForTimeout(300)
+ // Simulate a system overlay intercepting the pointer end while dragging to special melee II.
+ const shot='[data-k=j]',zone='#zone-o'
+ const home=async()=>p.evaluate(()=>{
+  const s=document.querySelector('[data-hit=j]'),b=s.querySelector('button')
+  const a=s.getBoundingClientRect(),r=b.getBoundingClientRect()
+  return ![...holds.values()].some(h=>h.k==='j')&&!s.classList.contains('dragging')&&
+   !b.classList.contains('held')&&!b.style.transform&&!$('zone-o').classList.contains('focus')&&
+   Math.abs(a.x-r.x)<1&&Math.abs(a.y-r.y)<1
+ })
+ for(const form of ['force','sword','blast','orbit','core']){
+  await p.evaluate(form=>{pick=+(form==='orbit');start(true);if(form==='sword'||form==='blast')changeForm(P,form);if(form==='core')detachPack(P,new V(0,0,-1))},form)
+  await ev('Start',shot);await ev('Move',zone);await tick(2)
+  assert(await p.evaluate(()=>[...holds.values()].some(h=>h.k==='j'&&h.zone==='o')))
+  await ev('End');await tick(2);assert(await home(),form+' normal up')
+ }
+ await p.evaluate(()=>{pick=1;start(true)})
+ await ev('Start',shot);await ev('Move',zone)
+ const dropEnd=async(age=0)=>p.evaluate(age=>{
+  const h=[...holds.values()].find(x=>x.k==='j')
+  h.start-=age
+  for(const type of ['pointerup','lostpointercapture'])window.addEventListener(type,e=>{
+   if(e.pointerId===h.id)e.stopImmediatePropagation()
+  },{capture:true,once:true})
+ },age)
+ await dropEnd()
+ await ev('End');await tick(3)
+ assert(await home(),'missed end left shoot at special melee II')
+ assert(await p.evaluate(()=>!P.guard&&!P.pending.length),'stale guard fired')
+ await ev('Start',shot);await ev('End');await tick(15)
+ assert(await p.evaluate(()=>P.pools.br.n===9),'shoot disabled after interrupted drag')
+ // A lost end after guard has started must not fire CS or undo guard.
+ await p.evaluate(()=>start(true))
+ await ev('Start',shot);await ev('Move',zone);await tick(2)
+ await dropEnd(2000)
+ await ev('End');await tick(3)
+ assert(await home())
+ assert(await p.evaluate(()=>P.guard>0&&!P.history.some(x=>x.type==='command'&&x.k==='c')))
+ console.log('shoot return, lost end and next shot OK')
+ await p.evaluate(()=>{pick=0;start(true)})
  await ev('Start','[data-k=j]');await p.waitForTimeout(2050);await ev('End');await tick(160)
  assert.equal(await p.evaluate(()=>P.form),'core')
  await ev('Start','[data-k=k]');await ev('Move','#zone-o');await ev('End');await tick(170)

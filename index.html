@@ -1001,7 +1001,7 @@ function menu(i=pick){
  <div class=chooser>${pilots.map((q,j)=>`<button class="pick ${i===j?'on':''}" style="--paint:${j?'#1397d6':'#ea4b31'}" onclick="audio();beep(410,680);menu(${j})" aria-pressed="${i===j}">${q.symbol}${q.name}<small>0${j+1}</small></button>`).join('')}</div></section>
  <div class="row startrow"><button class=primary id=go onclick="start(false)">开始对战 ${arrow}</button><button class=minorBtn id=practice onclick="start(true)">自由训练</button></div>
  <div class="drag row">${icon('M5 8l-3 4 3 4m14-8 3 4-3 4M2 12h20')}拖动旋转机体</div>
- <div class=map><span class=code>V0.3.0　/　CAMPUS</span><div class=row>${icon('M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13zM9 9a3 3 0 1 0 6 0 3 3 0 1 0-6 0')}明德书院 · 运动场</div></div></div>`
+ <div class=map><span class=code>V0.3.1　/　CAMPUS</span><div class=row>${icon('M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13zM9 9a3 3 0 1 0 6 0 3 3 0 1 0-6 0')}明德书院 · 运动场</div></div></div>`
 }
 const surface=R.domElement
 surface.onpointerdown=e=>{if(state==='menu'){dragStart=[e.clientX,turned];surface.setPointerCapture(e.pointerId)}}
@@ -2198,6 +2198,7 @@ function sortieTick(b,t,dt){
  b.base.rotation.set(0,Math.atan2(t.p.x-b.p.x,t.p.z-b.p.z),0)
 }
 function simulate(dt){
+ if(holds.size)cancelLostDrags()
  if(restartIn){
   restartIn=Math.max(0,restartIn-dt)
   if(restartIn<1e-8)start(true)
@@ -2257,6 +2258,14 @@ function returnButton(h){
  h.face.style.removeProperty('--charge')
  highlightTargets()
  if(h.target.hasPointerCapture(h.id))h.target.releasePointerCapture(h.id)
+}
+// An interrupted gesture can lose both pointerup and lostpointercapture.
+// Reconcile before accepting a new press and before queued commands execute.
+// Never synthesize a release: that could fire a charged weapon.
+function cancelLostDrags(){
+ for(const [id,h] of holds){
+  if(h.target&&!h.target.hasPointerCapture(id))finishHold(id,true)
+ }
 }
 function clearWeaponInputs(){
  if(P?.pending)discardInputs(P,'reset')
@@ -2469,6 +2478,7 @@ function drag(e){
 slots.forEach(slot=>{
  const k=slot.dataset.hit
  slot.onpointerdown=e=>{
+  cancelLostDrags()
   if(!playerActive()||[...holds.values()].some(h=>h.k===k))return
   const home=slot.getBoundingClientRect()
   slot.setPointerCapture(e.pointerId)
@@ -2481,10 +2491,20 @@ slots.forEach(slot=>{
  slot.onlostpointercapture=slot.onpointercancel=slot.onpointerup=e=>{
   if(e.type==='lostpointercapture'&&e.target!==slot)return
   if(holds.get(e.pointerId)?.target!==slot)return
-  if(e.type==='pointerup')drag(e)
-  finishHold(e.pointerId,e.type!=='pointerup',eventTime(e))
+  if(e.type==='pointerup'){
+   try{drag(e)}
+   finally{finishHold(e.pointerId,false,eventTime(e))}
+  }else finishHold(e.pointerId,true,eventTime(e))
  }
 })
+// An uncaptured pointer can end outside its original slot. Only cancel
+// this pointer; the other thumb may still be steering or charging.
+for(const type of ['pointerup','pointercancel']){
+ window.addEventListener(type,e=>{
+  const h=holds.get(e.pointerId)
+  if(h?.target&&!h.target.contains(e.target))finishHold(e.pointerId,true,eventTime(e))
+ },true)
+}
 // WebKit otherwise takes over a long press, a pinch or the second tap.
 for(const type of ['touchstart','touchmove','gesturestart']){
  touch.addEventListener(type,e=>{if(e.cancelable)e.preventDefault()},{passive:false})

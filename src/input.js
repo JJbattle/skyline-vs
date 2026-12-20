@@ -19,6 +19,14 @@ function returnButton(h){
  highlightTargets()
  if(h.target.hasPointerCapture(h.id))h.target.releasePointerCapture(h.id)
 }
+// An interrupted gesture can lose both pointerup and lostpointercapture.
+// Reconcile before accepting a new press and before queued commands execute.
+// Never synthesize a release: that could fire a charged weapon.
+function cancelLostDrags(){
+ for(const [id,h] of holds){
+  if(h.target&&!h.target.hasPointerCapture(id))finishHold(id,true)
+ }
+}
 function clearWeaponInputs(){
  if(P?.pending)discardInputs(P,'reset')
  for(const [id,h] of holds){
@@ -230,6 +238,7 @@ function drag(e){
 slots.forEach(slot=>{
  const k=slot.dataset.hit
  slot.onpointerdown=e=>{
+  cancelLostDrags()
   if(!playerActive()||[...holds.values()].some(h=>h.k===k))return
   const home=slot.getBoundingClientRect()
   slot.setPointerCapture(e.pointerId)
@@ -242,10 +251,20 @@ slots.forEach(slot=>{
  slot.onlostpointercapture=slot.onpointercancel=slot.onpointerup=e=>{
   if(e.type==='lostpointercapture'&&e.target!==slot)return
   if(holds.get(e.pointerId)?.target!==slot)return
-  if(e.type==='pointerup')drag(e)
-  finishHold(e.pointerId,e.type!=='pointerup',eventTime(e))
+  if(e.type==='pointerup'){
+   try{drag(e)}
+   finally{finishHold(e.pointerId,false,eventTime(e))}
+  }else finishHold(e.pointerId,true,eventTime(e))
  }
 })
+// An uncaptured pointer can end outside its original slot. Only cancel
+// this pointer; the other thumb may still be steering or charging.
+for(const type of ['pointerup','pointercancel']){
+ window.addEventListener(type,e=>{
+  const h=holds.get(e.pointerId)
+  if(h?.target&&!h.target.contains(e.target))finishHold(e.pointerId,true,eventTime(e))
+ },true)
+}
 // WebKit otherwise takes over a long press, a pinch or the second tap.
 for(const type of ['touchstart','touchmove','gesturestart']){
  touch.addEventListener(type,e=>{if(e.cancelable)e.preventDefault()},{passive:false})

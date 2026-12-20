@@ -574,6 +574,7 @@ function sortieTick(b,t,dt){
  b.base.rotation.set(0,Math.atan2(t.p.x-b.p.x,t.p.z-b.p.z),0)
 }
 function simulate(dt){
+ if(holds.size)cancelLostDrags()
  if(restartIn){
   restartIn=Math.max(0,restartIn-dt)
   if(restartIn<1e-8)start(true)

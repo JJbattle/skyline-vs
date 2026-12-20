@@ -24,6 +24,10 @@ python3 -B tests/check.py
 
 按提交或版本记录环境、命令或操作、预期、实际、通过或失败、未测项及原因。常规结果写任务总结，重要版本归入 [修订报告](../COMBAT_FIX_REPORT.md)，遗留转到 [进度与差异](INDEX.md)。历史报告不可代替本轮复测。
 
+## v0.3.1 射击键归位
+
+在所有形态将射击键拖入特格Ⅱ，松开后比较可见按钮和固定触区的中心，检查按住样式、高亮、拖动位移和触点记录。用 tests/offline.cjs 在格挡指令执行前后分别拦截 pointerup 与 lostpointercapture，确保未执行指令撤销、已执行格挡保留、无误发蓄力、下一次射击正常。用 mobile.py 的双指测试确认另一触点仍受控。
+
 ## v0.3.0 战斗与触控
 
 - 可选离线回归：安装 Node Playwright 后运行 `node tests/offline.cjs`，可用 `CHROME_PATH` 指定 Chrome。直接打开构建页，以触控事件验证两种收尾与格挡。该项不替代 check.py。
