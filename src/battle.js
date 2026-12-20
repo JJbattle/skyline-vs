@@ -8,7 +8,7 @@ function controller(b){
  return training&&!practiceOptions.enemyAI?'dummy':'ai'
 }
 function playerActive(){
- return state==='play'&&!rotationBlocked&&!restartIn&&controller(P)==='player'
+ return state==='play'&&!rotationBlocked&&!restartIn&&P.hp>0&&controller(P)==='player'
 }
 function clearFx(){
  for(let a of [...fx,...shots])dispose(a)
@@ -42,14 +42,14 @@ function bladePath(b){
  b.prevTip=tip;b.prevHand=hand
 }
 function init(b,z){
- Object.assign(b,{hp:600,maxBP:b.id?125:100,guard:0,guardCD:0,fire:0,hit:0,vy:0,
+ Object.assign(b,{cost:rules.match.cost[b.id],budget:rules.match.budget,respawn:0,blink:false,aiFollow:null,hp:600,maxBP:b.id?125:100,guard:0,guardCD:0,fire:0,hit:0,vy:0,
   pending:[],history:[],serial:0,groundSpeed:zero(),airborne:false,recharging:false,
   chainTime:0,hits:0,sum:0,bestHit:0,bestDmg:0,cancels:0,scale:1,downValue:0,
   gauge:0,seed:0,podWait:0,epoch:0,message:0,label:'',vector:zero(),push:zero(),
   walk:0,strafe:0,velocity:zero(),side:1,think:0,plan:0,jump:0,aiFire:0,prevTip:null,lockBP:0,aiChange:8,aiCharge:0})
  clearReaction(b);b.energy=b.maxBP
  changeForm(b,b.id?'orbit':'force')
- b.base.visible=b.shadow.visible=true;b.p.set(0,0,z);b.base.rotation.y=z>0?Math.PI:0;b.pose()
+ b.base.visible=b.shadow.visible=true;b.p.set(0,0,z);b.base.rotation.set(0,z>0?Math.PI:0,0);b.pose()
 }
 function start(practice=false){
  resetInput();clearFx();audio();beep(210,810,.32);training=practice
@@ -61,14 +61,24 @@ function start(practice=false){
  camDir.set(0,0,-1);hud();drawHud();camera(1);syncLayout()
 }
 function note(b,label,t=.62){b.message=t;b.label=label}
-function guard(b){
- const m=rules.motion
- if(b.energy<m.guard){note(b,'推进不足');return 'resource'}
- b.link=null;b.guard=m.guardTime;b.energy-=m.guard;b.lockBP=m.guardDelay;b.guardCD=m.guardCD
- note(b,'护壁展开',.45);beep(370,940)
- let o=mesh(S,new T.CircleGeometry(3.6,6),new T.MeshBasicMaterial({color:0x70ffff,side:T.DoubleSide,transparent:true,opacity:.38,depthWrite:false}),0,0,0)
- fx.push({o,v:zero(),ttl:m.guardTime,life:m.guardTime,guard:b})
- return 'guard'
+function parryBeam(t,velocity){
+ if(!t.guard)return false
+ const f=(t===P?E:P).p.clone().sub(t.p).setY(0).normalize()
+ return -velocity.clone().normalize().dot(f)>=rules.parry.front
+}
+function blinkAway(t,b){
+ if(!t.id||!t.seed||!t.blink||t.reaction||clash)return false
+ const busy=t.attack||t.cast
+ t.blink=false;t.seed=busy?0:t.seed*(1-rules.blink.tax)
+ breakAction(t);t.guard=0;t.epoch++;t.inv=rules.blink.protect
+ wave(center(t),cyan,4)
+ const side=t.p.clone().sub(b.p).setY(0).normalize().applyAxisAngle(axis,Math.PI/2)
+ if(side.dot(t.p)>0)side.negate()
+ t.p.addScaledVector(side,rules.blink.distance)
+ const r=Math.hypot(t.p.x,t.p.z)
+ if(r>45){t.p.x*=45/r;t.p.z*=45/r}
+ spark(center(t),cyan,14);note(t,'星燃 · 瞬身')
+ return true
 }
 function crescent(b,t,kind){
  if(kind==='thrust')return
@@ -85,21 +95,17 @@ function crescent(b,t,kind){
 }
 function interrupt(b){
  if(b.attack)b.lockBP=Math.max(b.lockBP,rules.motion.meleeDelay)
- b.attack=b.cast=b.link=null;b.capture=0;b.dash=b.step=b.fire=b.split=0
+ b.attack=b.cast=b.link=null;b.capture=0;b.guard=0;b.dash=b.step=b.fire=b.split=0
  b.groundSpeed.setScalar(0)
  if(b.id)b.wingman.visible=false
 }
 function breakAction(b){
- interrupt(b);discardInputs(b,'interrupted');b.landing=0;b.aiCharge=0
+ interrupt(b);discardInputs(b,'interrupted');b.landing=0;b.aiCharge=0;b.aiFollow=null
 }
 function vulnerable(b){return !b.down&&!b.inv&&b.hp>0}
 function damage(b,t,[base,penalty,down,reaction],label,melee=false,modifier=1){
  if(!vulnerable(t))return false
- if(t.guard){
-  spark(center(t),cyan);beep(625,410,.16);note(t,'防御成功')
-  if(melee){breakAction(b);setReaction(b,'recoil',rules.motion.recoil);b.push.copy(b.p).sub(t.p).normalize().multiplyScalar(16)}
-  return false
- }
+ if(blinkAway(t,b))return false
  if(clash){clash=null;breakAction(b)}
  breakAction(t)
  if(!t.chainTime){t.hits=t.sum=t.raw=t.downValue=0;t.scale=1}
@@ -118,6 +124,9 @@ function damage(b,t,[base,penalty,down,reaction],label,melee=false,modifier=1){
  t.vy=reaction==='slam'?-h.slamSpeed:reaction==='lift'?h.liftSpeed:strong||reaction==='launch'?h.launchSpeed:Math.max(t.vy,0)
  if(!strong&&reaction==='capture'){
   setReaction(t,'capture',h.capture);t.capture=h.capture;t.vy=0;wave(center(t),cyan,3.6)
+ }
+ if(!strong&&reaction==='float'){
+  setReaction(t,'float',rules.comboShot.hang);t.vy=rules.comboShot.rise;t.push.setScalar(0)
  }
  if(strong){
   t.down=1;setReaction(t,t.forced?'forcedDown':'knockdown')
@@ -138,7 +147,8 @@ function fireBolt(b,t,origin,m,target,tracking,scale=1,slant=0){
  const width=m.radius*1.24,o=glow(origin,b.id?cyan:gold,width,width,m.returning?.62:m.radius*6)
  o.lookAt(origin.clone().add(v))
  if(m.returning)o.scale.x=3.1
- const shot={o,v,t,b,m,scale,epoch:tracking?t.epoch:-1,left:m.range}
+ const beamRound=['br','split','reflect','burst','link','heavy','pod','volley'].some(k=>b.spec.moves[k]===m)
+ const shot={o,v,t,b,m,scale,beamRound,epoch:tracking?t.epoch:-1,left:m.range}
  shots.push(shot)
  beep(840,162,.15,'triangle',.065)
  return shot
@@ -146,6 +156,7 @@ function fireBolt(b,t,origin,m,target,tracking,scale=1,slant=0){
 function updateShots(dt){
  for(const a of shots){
   const {b,t,o,m,v}=a,p=o.position,prev=p.clone(),dest=center(t)
+  if(a.volleyId?.bound&&t.reaction==='bound'&&a.volleyId.target===t)a.hit=true
   if(a.mirror){
    const delta=a.mirror.clone().sub(p)
    if(delta.length()>dt*m.speed){p.addScaledVector(v,dt);continue}
@@ -164,7 +175,17 @@ function updateShots(dt){
   const step=Math.min(a.left,m.speed*dt)
   p.addScaledVector(v,step/m.speed);a.left-=step
   if(!a.hit&&vulnerable(t)&&swept(prev,p,dest,1.72+m.radius)){
-   damage(b,t,m.hit,m.name,false,a.scale);a.hit=true
+   if(a.beamRound&&parryBeam(t,v)){
+    wave(p,cyan,2);note(t,'弹开')
+    a.left=0
+   }else{
+    const landed=damage(b,t,m.hit,m.name,false,a.scale)
+    if(landed&&a.volleyId&&!a.volleyId.bound&&!t.down){
+     a.volleyId.bound=true
+     setReaction(t,'bound',rules.comboShot.bind);t.push.setScalar(0);t.vy=0
+    }
+    a.hit=true
+   }
    if(!m.returning)a.left=0
   }
   if(m.returning&&!a.back&&a.left<=0){a.back=true;a.hit=false;a.left=75}
@@ -181,7 +202,7 @@ function fireBeam(b,t,a,origin,target){
  for(const n of lanes){
   const from=origin.clone().addScaledVector(right,n*1.35)
   const to=end.clone().addScaledVector(right,n*.95)
-  const o=glow(from.clone().lerp(to,.5),b.id?cyan:gold,.88,.88,m.range)
+  const o=glow(from.clone().lerp(to,.5),a.key==='full'?[0xff466e,0xffbb43,0x65ffee,0x47aaff,0xce72ff][n+2]:gold,.88,.88,m.range)
   o.lookAt(to);fx.push({o,v:zero(),ttl:.095,life:.095})
   connected ||= swept(from,to,center(t),1.65+m.radius)
  }
@@ -191,7 +212,7 @@ function updateCast(b,t,dt){
  const a=b.cast,m=a.move
  a.age+=dt
  const tracking=a.epoch===t.epoch
- if(tracking&&!a.fired)a.aim.copy(center(t))
+ if(tracking&&(!a.fired||a.key==='full'))a.aim.copy(center(t))
  const origin=center(b),f=a.aim.clone().sub(origin).normalize(),right=new V(-f.z,0,f.x).normalize()
  if(m.assist){
   b.wingman.visible=true;b.wingman.position.copy(origin).addScaledVector(right,4).addScaledVector(axis,2)
@@ -210,13 +231,16 @@ function updateCast(b,t,dt){
   }
   if(m.split)start.y+=1.3
   if(m.count>1&&!m.beam)start.addScaledVector(right,i%2?1:-1)
-  if(!i)a.dir=f.clone()
+  if(!i||a.key==='full')a.dir=f.clone()
   const target=start.clone().addScaledVector(a.dir,m.range)
   if(m.beam)fireBeam(b,t,a,start,target)
   else if(m.reflect){
    const bolt=fireBolt(b,t,start,m,a.mirror,tracking,a.scale)
    bolt.mirror=a.mirror;bolt.reflectTarget=a.aim.clone()
-  }else fireBolt(b,t,start,m,a.fired===1||!m.interval?a.aim:target,tracking,a.scale,(m.spread||0)*(i%2?1:-1))
+  }else{
+   const bolt=fireBolt(b,t,start,m,a.fired===1||!m.interval?a.aim:target,tracking,a.scale,(m.spread||0)*(i%2?1:-1))
+   if(a.key==='twin')bolt.volleyId=a.volleyId??={target:t,bound:false}
+  }
   if(!i&&b.id&&['br','link','full'].includes(a.key)){
    for(const d of b.drones)if(d.mode==='standby')firePod(b,t,d)
   }
@@ -235,16 +259,23 @@ function beginAction(b,t,cmd){
   if(!summon(b,m.summon))return 'resource'
   b.inv=0;return route
  }
+ if(m.parry){
+  if(b.guardCD)return 'resource'
+  b.inv=0;b.link=null;b.guard=rules.parry.duration[b.id];b.guardCD=rules.parry.cooldown
+  note(b,'光束格挡',b.guard);return 'guard'
+ }
  if(m.seed){
   if(b.gauge<rules.orbit.seed){note(b,'星燃充能中');return 'resource'}
-  b.inv=0;b.gauge=0;b.seed=rules.orbit.duration;b.energy=b.maxBP
+  b.inv=0;b.gauge=0;b.blink=true;b.seed=rules.orbit.duration;b.energy=b.maxBP
   wave(center(b),cyan,8);note(b,'星燃 · 推进强化');return 'seed'
  }
  if(m.pool&&!b.pools[m.pool].n){note(b,'残弹不足');return 'resource'}
  if(m.deploy){
   if(!deploy(b,t,cmd))return 'resource'
+  if(cmd.volley&&controller(b)==='ai')b.aiFollow={at:combatTime+rules.orbit.charge,key:'c'}
   b.inv=0;return 'deploy'
  }
+ if(key==='twin'&&controller(b)==='ai')b.aiFollow={at:combatTime+rules.comboShot.sweepCharge,key:'sweep'}
  const cost=m.boost||0
  if(cost>b.energy){note(b,'推进不足');return 'resource'}
  const stage=route==='branch'?(b.attack||b.link).stage+1:1
@@ -280,7 +311,7 @@ function advanceMelee(b,t,dt){
  const phase=attackPhase(a)
  if(tracking&&dist>.01&&(phase==='approach'||phase==='windup'))a.dir.copy(delta).normalize()
  if(phase==='approach'||phase==='windup'||phase==='active'){
-  const step=Math.min(a.left,Math.max(dist-rules.action.stopAt,0),m.speed*dt)
+  const step=a.kind==='sweep'&&a.age<m.wind-.1?0:Math.min(a.left,Math.max(dist-rules.action.stopAt,0),m.speed*dt)
   b.p.addScaledVector(a.dir,step);a.left-=step
   if(a.kind==='spin'&&dist>5)b.p.addScaledVector(new V(-a.dir.z,0,a.dir.x),b.side*dt*rules.action.sideSpeed)
   if(tracking&&dist<m.reach+5){
@@ -305,7 +336,14 @@ function activeHit(b){
 }
 function strike(b,t,point,breakthrough=false){
  const a=b.attack,m=a.move,index=a.fired
- if(!breakthrough&&(!vulnerable(t)||point.distanceTo(center(t))>m.radius+rules.action.body))return
+ if(!breakthrough){
+  if(!vulnerable(t))return
+  if(a.kind==='sweep'){
+   const delta=center(t).sub(center(b))
+   if(Math.abs(delta.y)>4||delta.setY(0).length()>rules.comboShot.reach||
+      delta.normalize().dot(a.dir)<Math.cos(rules.comboShot.halfAngle))return
+  }else if(point.distanceTo(center(t))>m.radius+rules.action.body)return
+ }
  a.fired++
  crescent(b,t,a.kind)
  if(!damage(b,t,m.hits[index],m.name,true,a.scale))return
@@ -404,7 +442,15 @@ function aiInput(b,t,dt,d){
   if(b.reaction==='launch'&&b.hurtAge>=rules.hurt.techAfter&&b.plan>.45)submit(b,'recover',{x,z})
   return {x:0,z:0}
  }
- if(t.down||t.inv>.15)return {x,z}
+ if(!t.hp||t.down||t.inv>.15){b.aiFollow=null;return {x,z}}
+ if(b.aiFollow){
+  const next=b.aiFollow
+  if(combatTime>=next.at){
+   b.aiFollow=null
+   if(next.key==='c'||(t.reaction==='bound'&&d<rules.comboShot.reach+2))submit(b,next.key)
+  }
+  return {x:0,z:0}
+ }
  if(!b.aiChange&&b.spec.charge.j)b.aiCharge+=dt
  if(b.form==='core'&&!b.recall)k=b.plan<.33?'u':b.plan<.67?'o':'l'
  else if(b.link&&Math.random()<dt*8){
@@ -413,7 +459,12 @@ function aiInput(b,t,dt,d){
  }else if(!b.attack&&!b.cast&&!b.aiFire){
   if(b.id&&b.gauge>=rules.orbit.seed)k='l'
   else if(b.aiCharge>=b.spec.charge.j){b.aiCharge=0;b.aiChange=b.id?6:10;k='c'}
-  else if(t.attack&&d<11&&!b.guardCD&&Math.random()<.14)k='guard'
+  else if(b.spec.slots.o==='parry'&&t.cast&&!b.guardCD&&Math.random()<.28)k='o'
+  else if(b.id&&b.drones.filter(d=>!d.mode).length>=rules.comboShot.count&&b.pools.pod.n>=rules.comboShot.count&&!b.podWait&&redLock(b,t)&&(b.seed||b.plan<.3)){
+   submit(b,'u',{x,z},'volley')
+   return {x,z}
+  }
+  else if(b.form==='sword'&&d<15&&b.pools.disc.n&&b.plan>.42)k='u'
   else if(d<12&&b.form!=='core')k=Math.random()<.24?'i':'k'
   else if(b.energy>26&&Math.random()<.19)k='step'
   else if(redLock(b,t))k=Math.random()<.24?'u':!b.aiCharge?'j':null
@@ -443,7 +494,7 @@ function run(b,t,dt){
  const {x,z,up}=role==='player'?controls():role==='ai'?aiInput(b,t,dt,dist):{x:0,z:0}
  processInputs(b,t,f,right)
  const m=rules.motion,seed=rules.orbit
- const free=!b.reaction&&!b.guard&&!b.landing
+ const free=!b.reaction&&(!b.guard||!b.id||b.seed)&&!b.landing
  const startPos=b.p.clone(),boosting=b.dash||b.step
  const canMove=free&&!b.attack&&!b.cast?.move.stop&&!boosting
  b.walk=canMove?z:0;b.strafe=canMove?x:0
@@ -461,11 +512,11 @@ function run(b,t,dt){
  }else b.groundSpeed.setScalar(0)
  const face=b.attack?.dir||f
  b.base.rotation.y=Math.atan2(face.x,face.z)
- if(up&&canMove&&b.energy>0){
+ if(up&&!b.guard&&!b.respawn&&canMove&&b.energy>0){
   b.vy=b.p.y<m.ceiling?m.jumpSpeed:0
   b.energy=Math.max(0,b.energy-boostCost(b,dt*m.jumpDrain));b.lockBP=m.jumpDelay
- }else if(!boosting&&!b.capture){
-  b.vy=Math.max(-m.fall,b.vy-b.spec.gravity*(b.seed?seed.gravity:1)*dt)
+ }else if(!boosting&&!b.capture&&b.reaction!=='bound'){
+  b.vy=Math.max(-m.fall,b.vy-(b.reaction==='float'?14:b.spec.gravity)*(b.seed?seed.gravity:1)*dt)
   if(free&&!b.lockBP&&!b.attack&&!b.airborne&&b.p.y<=0){
    b.recharging=b.energy<b.maxBP
    b.energy=Math.min(b.maxBP,b.energy+(b.spec.recharge??m.recharge)*dt)
@@ -500,6 +551,28 @@ function updateEffects(dt){
  }
  fx=fx.filter(a=>a.ttl>0);shake=Math.max(0,shake-dt*1.5)
 }
+function scoreOf(b){return !b.hp?b.budget:b.budget-b.cost*(1-b.hp/600)}
+function loseSortie(b){
+ breakAction(b);b.budget=Math.max(0,b.budget-b.cost);b.down=1
+ b.respawn=rules.match.wait
+ if(b===P)resetInput()
+ resetGear(b);b.base.visible=b.shadow.visible=false
+ for(const a of shots)dispose(a)
+ shots.length=0
+ if(b.budget)wave(center(b),gold,8)
+}
+function sortieTick(b,t,dt){
+ if(!b.respawn)return
+ b.respawn=Math.max(0,b.respawn-dt)
+ if(b.respawn)return
+ const {budget,gauge,bestHit,bestDmg,cancels}=b
+ const pos=t.p.clone().setY(0)
+ if(pos.length()<1)pos.set(0,0,b===P?-1:1)
+ pos.setLength(-rules.spawn)
+ init(b,pos.z);b.p.set(pos.x,rules.match.height,pos.z);b.airborne=true
+ Object.assign(b,{budget,gauge,bestHit,bestDmg,cancels,inv:rules.match.shield})
+ b.base.rotation.set(0,Math.atan2(t.p.x-b.p.x,t.p.z-b.p.z),0)
+}
 function simulate(dt){
  if(restartIn){
   restartIn=Math.max(0,restartIn-dt)
@@ -508,17 +581,19 @@ function simulate(dt){
  }
  if(freeze>0){freeze=Math.max(0,freeze-dt);return}
  combatTime+=dt;matchAge+=dt;time=Math.max(0,rules.limit-matchAge)
- tickTimers(P,dt);tickTimers(E,dt)
+ if(!training){sortieTick(P,E,dt);sortieTick(E,P,dt)}
+ for(const b of bots)if(!b.respawn)tickTimers(b,dt)
  if(clash)tickClash(dt)
  else{
-  run(P,E,dt);run(E,P,dt)
+  if(P.hp)run(P,E,dt)
+  if(E.hp)run(E,P,dt)
   for(const b of bots)if(b.cast)updateCast(b,b===P?E:P,dt)
   meleeContact()
  }
- const [cinder,orbit]=bots
- updateDrones(orbit,cinder,dt)
+ const [cinder,orbit]=bots // Equipment updates continue while the opponent re-enters.
+ if(orbit.hp)updateDrones(orbit,cinder,dt)
  updateShots(dt)
- updatePacks(cinder,orbit,dt)
+ if(cinder.hp)updatePacks(cinder,orbit,dt)
  updateEffects(dt)
  if(training){
   if(controller(E)==='ai'&&(!P.hp||!E.hp)){
@@ -527,10 +602,12 @@ function simulate(dt){
    E.hp=600
    if(P.p.distanceTo(E.p)>24)E.p.copy(P.p).addScaledVector(camDir,10)
   }
- }else if(!P.hp||!E.hp||time<=0){
+ }else{
+  for(const b of bots)if(!b.hp&&!b.respawn)loseSortie(b)
+  if(P.budget&&E.budget&&time>0)return
   state='finish';outro=1.35;resetInput();touch.style.display='none'
-  beep(P.hp>E.hp?420:190,P.hp>E.hp?1160:54,.6)
-  const target=center(P.hp>E.hp?E:P)
+  beep(scoreOf(P)>scoreOf(E)?420:190,scoreOf(P)>scoreOf(E)?1160:54,.6)
+  const target=center(scoreOf(P)>scoreOf(E)?E:P)
   wave(target,gold,8);spark(target,gold,40)
  }
 }

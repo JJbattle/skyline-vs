@@ -13,7 +13,7 @@
  test('green start / locked controls',()=>{
   start(false);press('j');release('j')
   check(state==='ready'&&countdown===3&&!P.pending.length&&!redLock(P,E)&&!redLock(E,P),'premature input')
-  check(time===99&&$('callout').textContent==='3','clock')
+  check(time===rules.limit&&$('callout').textContent==='3','clock')
   pause();pause();check(state==='ready','resume skipped countdown')
  })
  test('BR, CS and melee combo totals',()=>{
@@ -131,9 +131,7 @@
   tick(65);check(E.hits===3&&P.pools.br.n===7,'reflected shots')
   fresh();key('l');tick(30)
   check(P.epoch===1&&P.form==='force'&&E.sum===80,'split fire')
-  fresh(1);key('h');tick(49)
-  check(E.capture>0&&P.pools.assist.n===4,'capture')
-  tick(54);check(E.p.y>0&&E.push.length()>0,'release')
+  fresh(1);key('h');check(!P.cast&&!P.spec.slots.h,'removed assist')
  })
  const until=(fn,max=300)=>{
   for(let i=0;i<max&&!fn();i++)tick()
@@ -180,8 +178,8 @@
   damage(E,P,[32,10,1],'dummy');key('k');tick(60)
   check(!P.attack&&!P.link&&P.hp===568&&!P.pending.length&&E.hp===600,'stale attack')
   check(commands(P).slice(1).map(c=>c.result).join()==='interrupted,locked','interrupt record')
-  fresh();E.guard=.42;key('k');key('k');tick(25)
-  check(E.hp===600&&!P.attack&&phaseOf(P)==='recoil','guard opened edge')
+  fresh();E.guard=.42;key('k');tick(25)
+  check(E.hp<600,'beam parry blocked melee')
  })
  test('only declared shot cancels, emitted shots and separate scaling',()=>{
   fresh();key('j');key('u')
@@ -335,12 +333,12 @@
   const h=holds.get(70);h.start-=2100;h.candidate='l';finishHold(70)
   tick();check(P.cast?.key==='lance'&&P.pending[0]?.k==='v','melee charge cross')
   until(()=>P.cast?.key==='stream')
-  fresh(1);hold(71,'j')
+  fresh(1);hold(71,'k')
   const j=holds.get(71);j.candidate='u';enterZone(j,'u',performance.now());tick()
   tick(21);j.repeat=0;tick();finishHold(71,true);tick(20);drawHud()
   check(P.drones.filter(d=>d.mode==='standby').length===2&&P.pools.pod.n===8,'pod hold')
   check($('ammo-u').textContent==='8/10'&&Number($('fill-u').getAttribute('y'))<170&&
-        Number($('fill-l').getAttribute('y'))>295&&$('fill-o').getAttribute('y')==='171','arc progress')
+        Number($('fill-l').getAttribute('y'))>295&&$('fill-o').getAttribute('y')==='6','arc progress')
   updateResources(P,50);key('l');key('i')
   check(P.energy===P.maxBP-15,'SEED discounted special')
  })
@@ -386,7 +384,7 @@
   try{
    for(const id of [0,1]){
     fresh(id);training=false
-    for(let i=0;i<12000&&state==='play';i++){
+    for(let i=0;i<21000&&state==='play';i++){
      tick()
      if(i%50===0){
       drawBattle(.01)
@@ -396,15 +394,69 @@
       }
      }
     }
-    check(state==='finish'&&P.hp<600,'AI never connected '+id)
+    check(state==='finish'&&P.budget<6000,'AI never connected '+id)
     modal(false);start(false)
     check(state==='ready'&&!clash&&bots.every(b=>b.hp===600&&b.energy===b.maxBP)&&!shots.length,'rematch')
    }
   }finally{Math.random=random}
  })
  test('finish freezes new input',()=>{
-  fresh();training=false;E.hp=0;tick();press('k');release('k')
+  fresh();training=false;E.budget=E.cost;E.hp=0;tick();press('k');release('k')
   check(state==='finish'&&!P.pending.length&&outro>0,'result state')
+ })
+ test('sword throw, bind, short stride and release',()=>{
+  fresh();changeForm(P,'sword');const start=P.p.clone()
+  press('u');tick(73)
+  check(E.reaction==='bound'&&P.pools.disc.n===0,'no pin')
+  holds.get('u').swordAt-=740;release('u');tick(43)
+  check(E.forced&&E.hits===2&&P.p.distanceTo(start)<=2.501,'finisher '+E.hits)
+  check(P.attack.key==='sweep','recovery lost')
+  key('step');check(!P.step,'free cancel')
+  fresh();changeForm(P,'sword');press('u');release('u');tick(120)
+  check(!P.attack&&E.hits===1,'tap or repeated bind')
+ })
+ test('five pods launch, normal and rainbow finish',()=>{
+  for(const seed of [false,true]){
+   fresh(1);if(seed){P.gauge=50;key('l')}
+   press('j');press('u');tick(151)
+   check(E.hits>=4&&E.p.y>0&&!E.down&&P.pools.pod.n===5,'float '+E.hits)
+   release('u');holds.get('j').start-=1600;release('j');tick(1)
+   check(P.cast?.key===(seed?'full':'link'),'wrong CS')
+   tick(85);check(E.forced&&E.hits>5,'missed finish '+E.hits+' '+E.sum)
+  }
+ })
+ test('parry direction, movement and blink priority',()=>{
+  fresh(1);P.gauge=50;key('l');key('o');submit(E,'j');tick(30)
+  check(P.hp===600&&P.blink&&P.guard,'parry spent blink '+JSON.stringify([P.guard,P.hp,P.blink,P.seed,P.history,P.base.rotation]))
+  check(!parryBeam(P,new V(0,0,-1)),'rear guard')
+  P.guard=0;damage(E,P,[50,10,1],'hit')
+  check(P.hp===600&&!P.blink&&P.seed<2&&P.seed>0,'free dodge')
+  tick(25);damage(E,P,[50,10,1],'hit');check(P.hp===550,'second dodge')
+  fresh(1);P.gauge=50;key('l');key('j');damage(E,P,[50,10,1],'hit')
+  check(!P.seed&&!P.cast&&P.hp===600,'attack dodge')
+  for(const id of [1,0]){
+   fresh(id);if(!id)changeForm(P,'sword')
+   key('o');const p=P.p.clone();press('d');tick(18);release('d')
+   check((P.p.distanceTo(p)>0)===!id,'guard walk')
+  }
+ })
+ test('COST, survivor continuity and double KO',()=>{
+  for(const id of [0,1]){
+   fresh(id);training=false;E.think=E.aiFire=100;E.hp=390
+   const n=id?2:3
+   for(let i=1;i<=n;i++){
+    P.hp=0;tick()
+    check(P.budget===6000-i*P.cost,'deduction')
+    if(i<n){
+     check(P.respawn&&state==='play'&&!P.base.visible,'not waiting')
+     tick(162);check(P.hp===600&&P.inv&&P.p.y>0&&E.hp===390,'reset survivor')
+    }
+   }
+   check(state==='finish'&&!P.budget,'match continued')
+  }
+  fresh();training=false
+  for(const b of bots){b.budget=b.cost;b.hp=0}
+  tick();check(state==='finish'&&scoreOf(P)===scoreOf(E),'tie')
  })
  menu(0)
  return passed

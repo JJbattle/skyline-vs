@@ -39,6 +39,9 @@ function updateReaction(b,dt){
  if(!b.reaction)return
  b.hurtAge+=dt;b.stun=Math.max(0,b.stun-dt)
  switch(b.reaction){
+  case 'float':
+   if(!b.stun)b.reaction=null
+   break
   case 'capture':
    b.capture=b.stun
    if(!b.stun){
@@ -97,7 +100,7 @@ function resolveInput(cmd,result,b){
  cmd.result=result;cmd.resolvedAt=combatTime
  if(result==='resource'){
   const m=b.spec.moves[b.spec.slots[cmd.k]]
-  cmd.reason=m?.seed?'星燃未充满':m?.summon?'装备在途':
+  cmd.reason=m?.parry?'格挡冷却':cmd.volley&&b.pools.pod.n<rules.comboShot.count?'连射需 5 发':m?.seed?'星燃未充满':m?.summon?'装备在途':
    m?.pool&&!b.pools[m.pool].n?'残弹不足':m?.deploy?(b.podWait?'部署冷却':'无空闲单元'):'推进不足'
  }
  if(result==='branch'||result==='cancel'||result==='natural'){
@@ -110,11 +113,12 @@ function discardInputs(b,reason){
  b.pending.length=0
 }
 function submit(b,k,{x=0,z=0}={},source='ai'){
- if(state!=='play'||!b.hp)return
- const cfg=rules.input,move=k==='step'||k==='shift',charged=k==='c'||k==='v'
+ if(state!=='play'||!b.hp||b.respawn)return
+ const cfg=rules.input,move=k==='step'||k==='shift',charged=k==='c'||k==='v'||k==='sweep'
  const priority=move||k==='recover'?0:k==='guard'?1:charged?3:2
  const h=b===P?holds.get(source):null
- const cmd=trace(b,{type:'command',k,x,z,source,zone:h?.zone,origin:h?.k,priority,result:'pending'})
+ const volley=b.id&&k==='u'&&(h?.k==='j'||(h?.k==='u'&&holds.has('j'))||source==='volley')
+ const cmd=trace(b,{type:'command',k,x,z,volley,source,zone:h?.zone,origin:h?.k,priority,result:'pending'})
  const a=b.attack||b.cast
  let ttl=move?cfg.motion:charged?cfg.charged:cfg.buffer
  if(b.reaction||clash){
@@ -151,7 +155,7 @@ function edgeTime(a,e){
 }
 function selectMove(b,t,cmd){
  const {k,x,z}=cmd,s=b.spec,a=b.attack||b.cast||b.link
- const charged=k==='c'||k==='v'
+ const charged=k==='c'||k==='v'||k==='sweep'
  const direct=s.moves[s.slots[k]]
  if(direct?.summon)return {key:s.slots[k],route:'summon'}
  if(a&&!charged){
@@ -185,12 +189,9 @@ function executeCommand(b,t,cmd,f,right){
  const {k}=cmd,move=k==='shift'||k==='step'
  if(b.reaction)return move||k==='recover'?recover(b,cmd,f,right):'locked'
  if(k==='recover')return 'locked'
- if(b.guard||b.landing||b.step)return 'wait'
+ if(b.guard||b.landing||b.respawn||b.step)return 'wait'
  if(b.dash&&!(k==='k'&&cmd.z>.42&&b.spec.moves.bd))return 'wait'
- if(k==='guard'){
-  if(b.attack||b.cast||b.guardCD)return 'locked'
-  return guard(b)
- }
+ if(k==='guard'||k==='h')return 'unassigned'
  if(move)return boost(b,cmd,f,right)
  return beginAction(b,t,cmd)
 }

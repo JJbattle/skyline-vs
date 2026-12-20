@@ -286,6 +286,21 @@ function pose({time=0,dt=0,menu=false,selected=false,move=0,strafe=0,air=false,g
   blade.visible=!!kind&&(!j||spin||burst||mode===2||(id&&back))
   blade.rotation.x=1.57+(thrust?-.37:-.09)
   blade.scale.z=.2+.82*atk
+  blade.rotation.y=0
+  if(guard){
+   blade.visible=true;blade.scale.z=1.18
+   a.rotation.x+=Math.sin(time*17+j*Math.PI)*.5
+   blade.rotation.y=s*Math.cos(time*17)*1.24
+  }
+  if(kind==='sweep'){
+   const sweep=T.MathUtils.smoothstep(phase,.21,.40)
+   if(!j){body.position.y-=.67*atk;torso.rotation.x+=.46*atk;torso.rotation.y=(sweep-.5)*2.2*atk}
+   l.rotation.x+=(j?.57:-.55)*atk;k.rotation.x+=(j?-.31:.96)*atk
+   blade.visible=!j;blade.scale.z=.3+3.1*atk
+   a.rotation.x-=.52*(1-sweep)*atk
+   blade.rotation.y=(sweep-.5)*2.25*atk
+   blade.rotation.x-=.82*(1-sweep)*atk
+  }
   wings[j].rotation.z=s*(-wingsOut*.72+.05*flap-(menu&&!id?.07:0)+(boost?-.15:0)+(!id?.12*sin(PI*special):0))
   wings[j].position.x=s*(.57+wingsOut*.97)
   jets[j].visible=boost||air||!!kind||(menu&&selected)

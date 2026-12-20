@@ -32,7 +32,8 @@ function camera(dt){
  const point=b.clone().project(C),lock=$('lock'),diam=clamp(innerHeight*6.6/b.distanceTo(C.position),41,innerHeight*.39)
  lock.style.left=(50+point.x*50)+'%';lock.style.top=(50-point.y*50)+'%';lock.style.width=lock.style.height=diam+'px'
  lock.classList.toggle('green',!redLock(P,E));lock.firstElementChild.style.opacity=E.down?.4:.85
- const s=E.down?(E.forced?'强制倒地':'倒地'):E.inv?'保护':Math.round(P.p.distanceTo(E.p))+' m'
+ lock.style.visibility=E.respawn?'hidden':'visible'
+ const s=E.reaction==='bound'?'定身 '+E.stun.toFixed(1):E.down?(E.forced?'强制倒地':'倒地'):E.inv?'保护':Math.round(P.p.distanceTo(E.p))+' m'
  if(lock.lastElementChild.textContent!==s)lock.lastElementChild.textContent=s
 }
 function drawBattle(dt){

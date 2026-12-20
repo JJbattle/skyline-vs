@@ -146,7 +146,7 @@ def mobile_checks(page):
     results=[
         {'i':"P.cast?.key==='arc'",'u':"P.cast?.key==='reflect'",'o':"P.recall?.form==='sword'",'l':"P.cast?.key==='split'"},
         {'i':"P.attack?.key==='cross'&&P.energy===110",'u':"P.pools.pod.n===9&&P.drones.some(d=>d.mode==='standby')",
-         'o':"P.label==='未配置'&&!P.cast&&!P.attack",'l':"P.seed>4.9&&P.gauge===0"}]
+         'o':"P.guard>0&&!P.cast&&!P.attack",'l':"P.seed>4.9&&P.gauge===0"}]
     for pilot in [0,1]:
         for src in [j,k]:
             for key in ['i','u','o','l','space']:
@@ -160,6 +160,8 @@ def mobile_checks(page):
                     target='[data-hit=space]' if key=='space' else '#zone-'+key
                     action='shift' if key=='space' else key
                     expected="P.dash>0&&P.energy===P.maxBP-24" if key=='space' else results[pilot][key]
+                    if pilot and src==j and key=='u':
+                        expected="P.pools.pod.n===5&&P.drones.some(d=>d.mode==='volley')"
                     before=evaluate(commands)
                     other=k if src==j else j
                     home,stationary,targets=point(src),point(other),fixed()
@@ -184,7 +186,7 @@ def mobile_checks(page):
                     tick(1)
                     assert evaluate(expected),(pilot,src,key,slow,evaluate('P.history'))
                     outcome=evaluate(last)['result']
-                    assert outcome==({'space':'dash','o':'unassigned' if pilot else 'summon',
+                    assert outcome==({'space':'dash','o':'guard' if pilot else 'summon',
                                       'l':'seed' if pilot else 'natural','u':'deploy' if pilot else 'natural'}.get(key,'natural'))
                     send('End')
                     tick(1)
@@ -243,14 +245,14 @@ def mobile_checks(page):
     print('Simultaneous stick and charge, dwell, reentry and touchcancel passed',flush=True)
 
     evaluate('start(true)')
-    send('Start',point(j))
+    send('Start',point(k))
     send('Move',point('#zone-u'))
-    check_drag(j,'u')
+    check_drag(k,'u')
     tick(1)
     assert evaluate("P.pools.pod.n===9") and evaluate(commands)==['u']
     page.wait_for_timeout(215)
     tick(22)
-    check_drag(j,'u')
+    check_drag(k,'u')
     assert evaluate("P.drones.filter(d=>d.mode==='standby').length===2&&P.pools.pod.n===8")
     send('End')
     check_home(j)
@@ -274,11 +276,11 @@ def mobile_checks(page):
     send('Start',first,second)
     send('End')
     tick(1)
-    assert evaluate("P.cast?.key==='assist'&&!holds.size&&P.pending.length===0"), evaluate('P.history')
-    print('Held shot across both melee arcs, unassigned slot, release suppression and two-finger assist passed',flush=True)
+    assert evaluate("!P.spec.slots.h&&!holds.size&&!P.history.some(h=>h.k==='h')"), evaluate('P.history')
+    print('Held shot across both melee arcs, release suppression and no chord assist passed',flush=True)
 
     # Delayed delivery must preserve the physical gap on either side of the chord threshold.
-    for gap, expected in [(0.044, ['h']), (0.130, ['j', 'k'])]:
+    for gap, expected in [(0.044, ['j', 'k']), (0.130, ['j', 'k'])]:
         evaluate('start(true)')
         at = time.time()
         client.send('Input.dispatchTouchEvent', {'type':'touchStart','touchPoints':[first],'timestamp':at})
@@ -385,7 +387,7 @@ def mobile_checks(page):
     resize(844,390)
     print('Shrinking the landscape viewport during a drag kept the disc inside the same arc',flush=True)
 
-    for event in ['pause();pause()', 'menu();start(true)', 'training=false;E.hp=0;simulate(.01)']:
+    for event in ['pause();pause()', 'menu();start(true)', 'training=false;E.budget=E.cost;E.hp=0;simulate(.01)']:
         evaluate('start(true)')
         send('Start',point(j))
         send('Move',point('#zone-i'))
@@ -460,7 +462,7 @@ def mobile_checks(page):
     page.tap('#settings')
     page.tap('[data-option=debug][data-value="1"]')
     page.tap('#apply')
-    for zone, reason in [('l','星燃未充满'),('o','空槽')]:
+    for zone, reason in [('l','星燃未充满')]:
         send('Start',point(k))
         send('Move',point('#zone-'+zone))
         check_drag(k,zone)

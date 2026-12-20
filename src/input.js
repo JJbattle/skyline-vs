@@ -47,9 +47,7 @@ function gesture(h,type,now){
  trace(P,{type,k:h.k,zone:h.zone,source:h.id,heldMs:Math.max(0,now-h.start),charge:charge(h,now),...axes()})
 }
 function direction(k,now){
- if(k==='w'&&now-lastTap.s<rules.input.guard){
-  lastTap.s=-1000;queue('guard')
- }else if(tapped(k,now))queue('step')
+ if(tapped(k,now))queue('step')
 }
 function tapped(k,now){
  const double=now-lastTap[k]<rules.input.tap
@@ -67,10 +65,14 @@ function hold(id,k,target,now=performance.now()){
   if(P.reaction){h.recover=true;queue('recover',axes(),id)}
   else if(tapped(k,now))queue('shift',axes(),id)
  }
- if(P.id&&['j','k'].includes(k)){
-  const other=[...holds.values()].find(a=>a!==h&&a.k===(k==='j'?'k':'j')&&!a.used&&now-a.start<rules.input.chord)
-  if(other){h.used=other.used=true;h.chord=other.chord=true;queue('h',axes(),id)}
- }
+ if(k==='u'&&P.form==='sword')h.swordAt=now
+}
+function swordCharge(h,now=performance.now()){
+ return h.swordAt==null?0:clamp((now-h.swordAt)/1000/rules.comboShot.sweepCharge,0,1)
+}
+function releaseSword(h,now){
+ if(swordCharge(h,now)>=1&&!h.blocked)queue('sweep',axes(),h.id)
+ h.swordAt=null
 }
 function charge(h,now=performance.now()){
  const seconds=P?.spec.charge[h.k]
@@ -82,21 +84,22 @@ function chargeLevel(k){
  return result
 }
 function enterZone(h,zone,now){
- if(zone===h.zone||h.chord)return
+ if(zone===h.zone||h.chord||h.blocked)return
+ if(h.zone==='u'&&h.swordAt!=null)releaseSword(h,now)
  if(h.zone)gesture(h,'leave',now)
  h.zone=zone
  if(zone)gesture(h,'enter',now)
  if(!zone||zone===h.k)return
  h.used=true
+ if(zone==='u'&&P.form==='sword')h.swordAt=now
  h.repeat=now+rules.orbit.podInterval*1000
  queue(zone==='space'?'shift':zone,axes(),h.id)
 }
 function finishHold(id,cancel=false,now=performance.now()){
  const h=holds.get(id)
  if(!h)return
- holds.delete(id)
- returnButton(h)
- if(cancel){
+ if(cancel||state!=='play'||h.blocked){
+  holds.delete(id);returnButton(h)
   gesture(h,'cancel',now)
   for(let i=P.pending.length-1;i>=0;i--){
    const cmd=P.pending[i]
@@ -104,8 +107,9 @@ function finishHold(id,cancel=false,now=performance.now()){
   }
   return
  }
- if(state!=='play')return
  enterZone(h,h.candidate,now)
+ if(charge(h,now)<1)releaseSword(h,now)
+ holds.delete(id);returnButton(h)
  gesture(h,'release',now)
  if(h.chord||h.k==='space'||h.k==='u')return
  if(charge(h,now)>=1)queue(h.k==='j'?'c':'v',axes(),id)
@@ -115,11 +119,10 @@ function press(k,now=performance.now()){
  if(keys.has(k)||!playerActive())return
  keys.add(k)
  if(['a','d','w','s'].includes(k))direction(k,now)
- else if(k==='g')queue('guard')
  else if(['j','k','space','u'].includes(k)){
   hold(k,k,null,now)
-  if(k==='u')queue('u')
- }else if(['shift','i','l','o','h'].includes(k))queue(k)
+  if(k==='u')queue('u',axes(),k)
+ }else if(['shift','i','l','o'].includes(k))queue(k)
 }
 function release(k,now=performance.now()){
  keys.delete(k)
@@ -129,9 +132,10 @@ function controls(){
  const now=performance.now()
  let up=false
  for(const h of holds.values()){
+  if(h.blocked)continue
   if(h.candidate!==h.zone&&now-h.entered>=rules.input.primary)enterZone(h,h.candidate,now)
   if(h.k==='space'&&!h.recover)up=true
-  if(h.zone==='u'&&h.candidate==='u'&&P.id&&now>=h.repeat&&!P.podWait){
+  if(h.zone==='u'&&h.candidate==='u'&&P.id&&h.k!=='j'&&!holds.has('j')&&now>=h.repeat&&!P.podWait){
    if(!P.pending.some(e=>e.k==='u'))queue('u',axes(),h.id)
    h.repeat=now+rules.orbit.podInterval*1000
   }

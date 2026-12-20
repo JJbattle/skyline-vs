@@ -152,7 +152,22 @@ function updatePacks(b,t,dt){
   changeForm(b,r.form);wave(center(b),gold,6);note(b,forms[r.form].name+'合体 · 装填完成',1)
  }
 }
+function launchVolley(b,t){
+ const cfg=rules.comboShot,p=b.pools.pod
+ const available=b.drones.filter(d=>!d.mode).slice(0,cfg.count)
+ if(b.podWait||p.n<cfg.count||available.length<cfg.count)return false
+ p.n-=cfg.count;b.podWait=cfg.first+cfg.gap*(cfg.count-1)
+ available.forEach((d,i)=>{
+  d.mode='volley';d.age=0;d.pod.visible=false;d.o.visible=true
+  d.o.position.copy(center(b))
+  d.offset=new V(i%2?5:-5,-1,2*(i%3-1))
+  d.fireAt=cfg.first+i*cfg.gap;d.epoch=redLock(b,t)?t.epoch:-1;d.aim=center(t)
+ })
+ note(b,'浮游连射 · 保持射击蓄力',1.4)
+ return true
+}
 function deploy(b,t,cmd){
+ if(cmd.volley)return launchVolley(b,t)
  const d=b.drones.find(d=>!d.mode)
  if(!d||!b.pools.pod.n||b.podWait)return
  b.pools.pod.n--;b.podWait=rules.orbit.podInterval
@@ -172,12 +187,16 @@ function updateDrones(b,t,dt){
  for(const d of b.drones){
   if(!d.mode)continue
   d.age+=dt
-  const dest=center(d.mode==='away'?t:b)
-  if(d.mode!=='return')dest.add(d.offset)
+  const dest=d.mode==='volley'?d.aim:center(d.mode==='away'?t:b)
+  if(d.mode==='volley'&&d.epoch===t.epoch)d.aim.copy(center(t))
+  const goal=dest.clone()
+  if(d.mode!=='return')goal.add(d.offset)
   const p=d.o.position
-  p.add(dest.clone().sub(p).clampLength(0,dt*72))
+  p.add(goal.clone().sub(p).clampLength(0,dt*72))
   d.o.lookAt(center(t));d.o.rotateX(Math.PI/2)
-  if(d.mode==='return'&&p.distanceTo(dest)<1){
+  if(d.mode==='volley'&&d.age>=d.fireAt){
+   fireBolt(b,t,p,b.spec.moves.volley,d.aim,d.epoch===t.epoch);d.mode='return'
+  }else if(d.mode==='return'&&p.distanceTo(dest)<1){
    d.mode=null;d.o.visible=false;d.pod.visible=true
   }else if(d.mode==='away'&&p.distanceTo(dest)<1&&d.age>.32)firePod(b,t,d)
   else if(d.age>rules.orbit.standby)d.mode='return'

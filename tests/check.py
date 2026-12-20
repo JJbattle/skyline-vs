@@ -54,11 +54,11 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, dir
     page.get_by_role('button', name='重选机体').tap()
     page.locator('.pick').nth(1).tap()
     page.tap('#go')
-    page.wait_for_function("state === 'play' && !training && P.id === 1 && time < 99")
+    page.wait_for_function("state === 'play' && !training && P.id === 1 && time < rules.limit")
     page.evaluate('matchAge = rules.limit - .01')
     page.wait_for_function("state === 'end'")
     page.get_by_role('button', name='再战一局').tap()
-    page.wait_for_function("state === 'ready' && time === 99 && P.hp === 600 && E.hp === 600")
+    page.wait_for_function("state === 'ready' && time === rules.limit && P.hp === 600 && E.hp === 600")
     assert not errors, errors
     print('WebGL, pause, countdown, time up and rematch passed')
     page.evaluate('menu()')

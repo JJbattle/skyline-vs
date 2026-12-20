@@ -2,10 +2,10 @@ const $=id=>document.getElementById(id)
 const icon=(s,fill=false)=>'<svg viewBox="0 0 24 24" aria-hidden="true" fill="'+(fill?'currentColor':'none')+'" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="'+s+'"/></svg>'
 const arrow=icon('M5 6l6 6-6 6m8-12 6 6-6 6'),closeIcon=icon('M6 6l12 12M18 6L6 18')
 const pilots=[
- {name:'赤焰',code:'CR-17　 /　 CINDER',class:'三态换装型',colour:'#ff784c',desc:'蓄力分离后驾驶核心穿梭战场。召回剑战或炮战装备，从对手身后夹击。',ratings:[5,3,4],symbol:icon('M3 3l8 5v6l-5-4zM21 3l-8 5v6l5-4zM7 14l5 4 5-4-5 8z',true)},
- {name:'星环',code:'AX-06　 /　 ORBIT',class:'全向游击型',colour:'#57edff',desc:'八枚浮游单元可随身待机或包围对手。开启星燃，蓄力释放全域齐射。',ratings:[3,5,5],symbol:icon('M12 2l4 3-4 4-4-4zM3 8l5 3v6l-5-3zM21 8l-5 3v6l5-3zM12 15l3 4-3 3-3-3z',true)}
+ {name:'赤焰',code:'CR-17　 /　 CINDER',class:'2000 · 三态换装型',colour:'#ff784c',desc:'蓄力分离后驾驶核心穿梭战场。召回剑战或炮战装备，从对手身后夹击。',ratings:[5,3,4],symbol:icon('M3 3l8 5v6l-5-4zM21 3l-8 5v6l5-4zM7 14l5 4 5-4-5 8z',true)},
+ {name:'星环',code:'AX-06　 /　 ORBIT',class:'3000 · 全向游击型',colour:'#57edff',desc:'八枚浮游单元可随身待机或包围对手。开启星燃，蓄力释放彩虹大炮。',ratings:[3,5,5],symbol:icon('M12 2l4 3-4 4-4-4zM3 8l5 3v6l-5-3zM21 8l-5 3v6l5-3zM12 15l3 4-3 3-3-3z',true)}
 ]
-let bots=[robot(0),robot(1)],P,E,state='menu',training=false,pick=0,age=0,time=99,soundOn=true,ac,turned=0,dragStart=null
+let bots=[robot(0),robot(1)],P,E,state='menu',training=false,pick=0,age=0,time=rules.limit,soundOn=true,ac,turned=0,dragStart=null
 let mobile=navigator.maxTouchPoints>0||matchMedia('(pointer:coarse)').matches
 document.body.classList.toggle('mobile',mobile)
 let rotationBlocked=false,gameFullscreen=false,orientationRequested=false
@@ -72,7 +72,7 @@ function menu(i=pick){
  <div class=chooser>${pilots.map((q,j)=>`<button class="pick ${i===j?'on':''}" style="--paint:${j?'#1397d6':'#ea4b31'}" onclick="audio();beep(410,680);menu(${j})" aria-pressed="${i===j}">${q.symbol}${q.name}<small>0${j+1}</small></button>`).join('')}</div></section>
  <div class="row startrow"><button class=primary id=go onclick="start(false)">开始对战 ${arrow}</button><button class=minorBtn id=practice onclick="start(true)">自由训练</button></div>
  <div class="drag row">${icon('M5 8l-3 4 3 4m14-8 3 4-3 4M2 12h20')}拖动旋转机体</div>
- <div class=map><span class=code>V0.2.3　/　CAMPUS</span><div class=row>${icon('M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13zM9 9a3 3 0 1 0 6 0 3 3 0 1 0-6 0')}明德书院 · 运动场</div></div></div>`
+ <div class=map><span class=code>V0.3.0　/　CAMPUS</span><div class=row>${icon('M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13zM9 9a3 3 0 1 0 6 0 3 3 0 1 0-6 0')}明德书院 · 运动场</div></div></div>`
 }
 const surface=R.domElement
 surface.onpointerdown=e=>{if(state==='menu'){dragStart=[e.clientX,turned];surface.setPointerCapture(e.pointerId)}}
@@ -86,15 +86,14 @@ function manual(){
  ['击飞后点按推进','消耗推进受身。普通倒地可提早起身'],
  ['Shift / 双击推进','高速推进、取消动作或脱离拼刀'],
  ['双点方向','垫步并切断已有追踪'],
- ['后 → 前 / G','0.34 秒内后转前，短暂防御'],
  ['J / 射击','点按主射，蓄满后松开释放'],
  ['K / 格斗','命中后续按，可加方向派生'],
  ['U / L','拖入左下 / 右下，特殊射击 Ⅰ / Ⅱ'],
  ['I / O','拖入左上 / 右上，特殊格斗 Ⅰ / Ⅱ'],
- ['H / 双指同按射格','星环僚机援护，每局 5 次'],
+ ['O / 右上','剑战、星环正面弹开光束'],
  ['Esc / 顶部计时器','暂停、查看招式、重选机体']
  ]
- ui.insertAdjacentHTML('beforeend',`<div id=manual class=shade><section class=sheet><div class="row spread sticky"><h2>操作指南</h2><button class=tool aria-label="关闭" onclick="closeGuide()">${closeIcon}</button></div><p>自动锁定对手。99 秒内优先击破对方，超时比较剩余耐久。手机横屏战斗，左手推摇杆，右手点招式。竖屏时对局暂停，横过手机继续。</p>${rows.map(([a,b])=>'<div class=line><b>'+a+'</b><span>'+b+'</span></div>').join('')}<h3>跨区蓄力</h3><p>按住射击，滑入格斗或任一括号区域即可出招。离开再进入可重复输入，松开时释放已蓄满的招式。绿锁无追踪，红锁有追踪，青色提示可续招。拖动射击或格斗按钮，圆心进入括号上半部出特格，下半部出特射。进入括号立即提交，拖到推进键可高速推进。越界后可沿弧滑动，松手归位。空槽无招式。训练设置中可开启指令记录，查看出招结果。</p><h3>赤焰 · 三态换装</h3><p>射击蓄满 2 秒松开，分离为核心。左侧任一区召回空战，右上召回剑战，右下召回炮战。首次投送需 1 秒，之后从停放点飞回。炮战点格斗发射双弹，长按蓄满可照射。拼刀时松开蓄满的射击可花 30 BP 分离反击。</p><h3>星环 · 游击</h3><p>射击蓄满 1.5 秒释放连结光束。左下停留连续部署浮游单元，摇杆回中时随射击联动，有方向时自主追射。50 秒后右下开启 5 秒星燃。格斗命中接前格，推进中前格可双刺。</p><h3>倒地与起身</h3><p>倒地值达 5 强制倒地，无法受身。起身保护中可以移动，主动出招会立即结束保护。</p><button class=primary onclick="closeGuide()">知道了</button></section></div>`)
+ ui.insertAdjacentHTML('beforeend',`<div id=manual class=shade><section class=sheet><div class="row spread sticky"><h2>操作指南</h2><button class=tool aria-label="关闭" onclick="closeGuide()">${closeIcon}</button></div><p>自动锁定对手。180 秒，双方各 6000 COST。赤焰每次扣 2000，星环每次扣 3000，耗尽即败。超时按剩余战力折算。手机横屏战斗，左手推摇杆，右手点招式。竖屏时对局暂停，横过手机继续。</p>${rows.map(([a,b])=>'<div class=line><b>'+a+'</b><span>'+b+'</span></div>').join('')}<h3>跨区蓄力</h3><p>按住射击，滑入格斗或任一括号区域即可出招。离开再进入可重复输入，松开时释放已蓄满的招式。绿锁无追踪，红锁有追踪，青色提示可续招。拖动射击或格斗按钮，圆心进入括号上半部出特格，下半部出特射。进入括号立即提交，拖到推进键可高速推进。越界后可沿弧滑动，松手归位。空槽无招式。训练设置中可开启指令记录，查看出招结果。</p><h3>赤焰 · 三态换装</h3><p>射击蓄满 2 秒松开，分离为核心。左侧任一区召回空战，右上召回剑战，右下召回炮战。首次投送需 1 秒，之后从停放点飞回。炮战点格斗发射双弹，长按蓄满可照射。剑战按住 U 或从格斗拖到左下，投镖定身，断界蓄满后松开。拼刀时松开蓄满的射击可花 30 BP 分离反击。</p><h3>星环 · 游击</h3><p>射击蓄满 1.5 秒释放连结光束。格斗拖入左下停留连续部署浮游单元，摇杆回中时随射击联动，有方向时自主追射。按住 J 再按 U，或从射击拖到左下，消耗 5 枚浮游弹连射，射击蓄满后松手。常态接连结光束，星燃接彩虹大炮。星燃每轮自动瞬身一次。50 秒后右下开启 5 秒星燃。格斗命中接前格，推进中前格可双刺。</p><h3>倒地与起身</h3><p>倒地值达 5 强制倒地，无法受身。起身保护中可以移动，主动出招会立即结束保护。</p><button class=primary onclick="closeGuide()">知道了</button></section></div>`)
 }
 function closeGuide(){$('manual')?.remove()}
 // Role changes apply together so neither side gets a free action when switching.
@@ -135,7 +134,7 @@ function closeSettings(){
  state='play';hud();drawHud();camera(0);syncLayout()
 }
 const inputNames={j:'射击',k:'格斗',i:'特格Ⅰ',u:'特射Ⅰ',o:'特格Ⅱ',l:'特射Ⅱ',space:'推进区',
- shift:'冲刺',step:'垫步',recover:'受身',c:'射击蓄力',v:'格斗蓄力',h:'援护',guard:'防御'}
+ shift:'冲刺',step:'垫步',recover:'受身',c:'射击蓄力',v:'格斗蓄力',sweep:'断界'}
 const inputResults={
  pending:'等待执行',natural:'已出招',deploy:'已部署',dash:'已冲刺',step:'已垫步',summon:'已召回',
  branch:'已派生',cancel:'已取消衔接',seed:'星燃启动',escape:'已脱离',counter:'已反击',guard:'防御',
@@ -161,16 +160,16 @@ function hud(){
  ui.innerHTML=`<section id=hud class="${training?'practice':''}">
  ${training?trainingTools():''}
  ${training&&practiceOptions.debug?'<div id=inputLog></div>':''}
- <div id=impact></div><div class=health>${[P,E].map((b,i)=>`${i?'<button id=pause onclick="pause()" aria-label="暂停">'+icon('M8 5v14m8-14v14')+'<span id=clock></span></button>':''}<div class=life style="--col:${i?'#ff6156':'#5cf5ec'}"><div class=row><span class=code>${role[controller(b)]}</span>${pilots[b.id].name}<strong id=hp${i}></strong></div><div class=track><b id=lag${i}></b><i id=bar${i}></i></div></div>`).join('')}</div>
+ <div id=impact></div><div class=health>${[P,E].map((b,i)=>`${i?'<button id=pause onclick="pause()" aria-label="暂停">'+icon('M8 5v14m8-14v14')+'<span id=clock></span></button>':''}<div class=life style="--col:${i?'#ff6156':'#5cf5ec'}"><div class=row><span class=code>${role[controller(b)]}</span>${pilots[b.id].name}<small id=cost${i} style="margin-left:6px;color:#ffe090"></small><strong id=hp${i}></strong></div><div class=track><b id=lag${i}></b><i id=bar${i}></i></div></div>`).join('')}</div>
  <div id=lock><svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="2.7"><path d="M30 8A46 46 0 0 0 8 30M8 70A46 46 0 0 0 30 92M70 92A46 46 0 0 0 92 70M92 30A46 46 0 0 0 70 8M0 50h12m76 0h12M50 0v12m0 76v12"/></svg><small></small></div>
  <div id=feedback></div><div id=callout></div><div id=meters><div id=form></div><div id=move></div><div id=reload class=minor></div></div>
  <div id=boost role=meter aria-label="推进" aria-valuemin="0"><i></i><b>OH</b></div>
- <div id=loadout></div><div id=keys ${manualControl?'':'hidden'}>${['J 射击','K 格斗','U/L 特射','I/O 特格','H 援护','Shift 推进','空格 升空','Esc 暂停'].map(s=>'<span><kbd>'+s.split(' ')[0]+'</kbd> '+s.split(' ')[1]+'</span>').join('')}</div></section>`
+ <div id=loadout></div><div id=keys ${manualControl?'':'hidden'}>${['J 射击','K 格斗','U/L 特射','I/O 特格','Shift 推进','空格 升空','Esc 暂停'].map(s=>'<span><kbd>'+s.split(' ')[0]+'</kbd> '+s.split(' ')[1]+'</span>').join('')}</div></section>`
  touch.style.display=mobile&&manualControl?'block':'none';lastCombo=''
 }
 let lastCombo=''
 function txt(id,t){const el=$(id);if(el.textContent!==String(t))el.textContent=t}
-const slotLabels={j:'射',k:'格',u:'射Ⅰ',l:'射Ⅱ',i:'格Ⅰ',o:'格Ⅱ',h:'援'}
+const slotLabels={j:'射',k:'格',u:'射Ⅰ',l:'射Ⅱ',i:'格Ⅰ',o:'格Ⅱ'}
 function availability(k){
  const m=P.spec.moves[P.spec.slots[k]]
  if(!m)return ['—',0]
@@ -179,6 +178,7 @@ function availability(k){
   if(P.recall)return [P.recall===r?'飞行':'等待',0]
   return r.state==='launch'?['射出',0]:r.state==='reserve'?['投送',1]:['就绪',1]
  }
+ if(m.parry)return P.guard?[P.guard.toFixed(1)+'s',1]:P.guardCD?[P.guardCD.toFixed(1)+'s',1-P.guardCD/rules.parry.cooldown]:['就绪',1]
  if(m.seed)return P.seed?[P.seed.toFixed(1)+'s',P.seed/rules.orbit.duration]:[Math.floor(P.gauge/rules.orbit.seed*100)+'%',P.gauge/rules.orbit.seed]
  if(m.pool){
   const p=P.pools[m.pool],fraction=p.reload?p.elapsed/p.reload:0
@@ -210,17 +210,18 @@ function drawLoadout(){
   }
  }
  let charges=[]
+ if(P.form==='sword')charges.push('断界 '+Math.floor(100*Math.max(0,...[...holds.values()].map(h=>swordCharge(h))))+'%')
  for(const k of ['j','k']){
   const pct=Math.floor(chargeLevel(k)*100)
   touch.querySelector('[data-k='+k+']').style.setProperty('--charge',pct+'%')
-  if(P.spec.charge[k])charges.push((k==='j'?(P.id?(P.seed?'齐射':'连结'):'分离'):'照射')+' '+pct+'%')
+  if(P.spec.charge[k])charges.push((k==='j'?(P.id?(P.seed?'彩虹炮':'连结'):'分离'):'照射')+' '+pct+'%')
  }
  txt('reload',P.recall?forms[P.recall.form].name+'装备接近中':charges.join('　'))
 }
 function drawHud(){
- for(const [i,b] of [P,E].entries()){txt('hp'+i,b.hp);$('bar'+i).style.width=$('lag'+i).style.width=b.hp/6+'%'}
+ for(const [i,b] of [P,E].entries()){txt('cost'+i,training?'':b.budget+' COST');txt('hp'+i,b.hp);$('bar'+i).style.width=$('lag'+i).style.width=b.hp/6+'%'}
  txt('clock',training?'∞':Math.ceil(Math.max(0,time)))
- txt('form',pilots[P.id].name+' · '+(P.seed?'星燃':P.spec.name))
+ txt('form',pilots[P.id].name+' · '+(P.seed?(P.blink?'星燃 · 瞬身就绪':'星燃'):P.spec.name))
  const boost=$('boost'),ratio=clamp(P.energy/P.maxBP,0,1)
  boost.dataset.state=ratio<=0?'overheat':P.recharging&&ratio<1?'refill':ratio<.25?'low':'normal'
  boost.firstElementChild.style.height=ratio*100+'%'
@@ -237,6 +238,7 @@ function drawHud(){
  if(restartIn)message='K.O.　'+Math.ceil(restartIn)+' 秒后重开'
  else if(state==='finish')message=time?'K.O.':'TIME UP'
  else if(countdown)message=Math.ceil(countdown)
+ else if(P.respawn||E.respawn)message=(P.respawn?'我方':'对手')+'再出击 · '+Math.ceil(P.respawn||E.respawn)
  else if(clash)message='拼刀 · '+Math.ceil(P.energy)+' / '+Math.ceil(E.energy)+' BP · '+(!P.id&&chargeLevel('j')>=1?'松射击反击':mobile?'双击推进脱离':'Shift 脱离')
  else if(intro)message='SHIT!'
  else if(training&&matchAge<.78)message='自由训练'
@@ -252,9 +254,9 @@ function drawHud(){
 }
 function modal(paused){
  resetInput();touch.style.display='none'
- let reason=P.hp===E.hp?'平局':P.hp>E.hp?'胜利':'落败'
+ let reason=scoreOf(P)===scoreOf(E)?'平局':scoreOf(P)>scoreOf(E)?'胜利':'落败'
  ui.innerHTML=`${training?trainingTools(true):''}<div class=shade><section class=sheet><div class=code>${paused?'PAUSED':time<=0?'TIME UP':'KNOCK OUT'}　 /　 SKYLINE VS</div>
- <h2>${paused?(training?'训练暂停':'对战暂停'):reason}</h2><p>${pilots[P.id].name}　${P.hp} HP　　 vs　　${pilots[E.id].name}　${E.hp} HP</p>
+ <h2>${paused?(training?'训练暂停':'对战暂停'):reason}</h2><p>${pilots[P.id].name}　${P.hp} HP · ${Math.round(scoreOf(P))} COST　　 vs　　${pilots[E.id].name}　${E.hp} HP · ${Math.round(scoreOf(E))} COST</p>
  <div class=score><div>最高连击<b>${P.bestHit}</b></div><div>最高连伤<b>${P.bestDmg}</b></div><div>动作取消<b>${P.cancels}</b></div></div>
  <div class="row tools"><button class=primary onclick="${paused?'pause()':'start(false)'}">${paused?'继续':'再战一局'}</button>${paused?'<button class=minorBtn onclick="manual()">操作指南</button>':''}<button class=minorBtn onclick="menu()">重选机体</button></div>
  </section></div>`

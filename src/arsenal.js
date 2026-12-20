@@ -1,7 +1,12 @@
 // Durations in seconds, distances in world units. A hit is [damage, scaling points, down value, reaction].
 // Provisional timings for this 1v1 ruleset. Input gestures use ms, simulation uses seconds.
 const rules={
- spawn:28,trainingSpawn:5,trainingRestart:3,limit:99,down:5,minScale:.1,combo:1.25,follow:.55,
+ // v0.3 trial settings. Form costs include the initial sortie.
+ match:{budget:6000,cost:[2000,3000],wait:1.6,height:12,shield:1.25},
+ comboShot:{bind:1,sweepCharge:.72,stride:2.5,reach:14,halfAngle:1.39,
+   count:5,first:.36,gap:.29,rise:8,hang:.34},
+ parry:{cooldown:5,duration:[2,1.5],front:.34},blink:{tax:.6,distance:7,protect:.23},
+ spawn:28,trainingSpawn:5,trainingRestart:3,limit:180,down:5,minScale:.1,combo:1.25,follow:.55,
  input:{tap:265,guard:340,chord:90,primary:65,slop:9,
         buffer:.3,natural:.09,charged:.56,motion:.17,history:48,capacity:6},
  action:{windMin:.045,recover:.065,stopAt:4.2,offset:3.45,body:1.15,sideSpeed:14,
@@ -40,6 +45,7 @@ const rifle=shot('光束步枪',[80,30,2],{pool:'br'})
 const boomerang=shot('回旋刃',[30,12,.8],{pool:'disc',returning:true,speed:57,range:23,radius:.9,turn:2.2})
 const recallSlot=form=>({name:'召回'+({force:'空战',sword:'剑战',blast:'炮战'})[form],summon:form})
 // Each pool is [capacity, seconds per round]. Zero interval means no refill.
+const parry={name:'光束格挡',parry:true}
 const forms={
  force:{
   name:'空战',lock:38,move:12,dash:49,gravity:36,charge:{j:rules.pack.charge},
@@ -66,9 +72,11 @@ const forms={
  sword:{
   name:'剑战',lock:31,move:11.8,dash:48,gravity:38,charge:{j:rules.pack.charge},
   pools:{disc:[2,2.5],round:[60,.14],burst:[3,2]},
-  slots:{j:'twin',k:'n1',u:'rapid',l:'burst',i:'lift',c:'detach'},
+  slots:{j:'rapid',k:'n1',u:'twin',l:'burst',i:'lift',o:'parry',c:'detach',sweep:'sweep'},
   moves:{
-   detach,twin:{...boomerang,name:'双回旋刃',count:2,spread:.18,hit:[25,12,.8]},
+   detach,parry,
+   sweep:blade('断界','sweep',[[245,35,5,'down']],{wind:.41,recovery:.9,nd:false,reach:rules.comboShot.stride,power:2,active:.12}),
+   twin:{...boomerang,name:'定身飞镖',count:2,spread:.045,hit:[25,12,.8]},
    rapid:vulcan,burst:shot('三连射',[75,35,2],{pool:'burst',count:3,interval:.14}),
    n1:blade('双刃斩','cut',[[60,10,1]],{power:1.55}),
    n2:blade('交错斩','burst',[[46,6,.6],[46,6,.6]],{power:1.55}),
@@ -104,14 +112,15 @@ const forms={
  },
  orbit:{
   name:'游击',lock:48,move:13,dash:52,gravity:27,charge:{j:rules.orbit.charge},
-  pools:{br:[10,3],pod:[10,6],assist:[5,0]},
-  slots:{j:'br',k:'n1',u:'pod',l:'seed',i:'cross',c:'link',h:'assist'},
+  pools:{br:[10,3],pod:[10,6]},
+  slots:{j:'br',k:'n1',u:'pod',l:'seed',i:'cross',c:'link',o:'parry'},
   moves:{
    br:rifle,link:shot('连结光束',[130,20,5],{speed:128,wind:.17,radius:.69}),
-   full:{...beam,name:'全域齐射',hit:[25,3,.5],radius:1.6},
+   full:{...beam,name:'彩虹大炮',hit:[25,3,.5],radius:1.6},
    pod:shot('浮游单元',[30,16,1],{pool:'pod',deploy:true,speed:64,turn:2.5}),
    seed:{name:'星燃',seed:true},
-   assist:shot('僚机援护',[60,10,.5,'capture'],{pool:'assist',assist:true,wind:.23,speed:52,radius:.95,turn:2.6}),
+   parry,
+   volley:shot('浮游连射',[13,3,.3,'float'],{speed:90,turn:3,radius:.65}),
    n1:blade('横斩','cut',[[40,16,1.7]]),
    n2:blade('返刃','back',[[40,10,.3]]),
    n3:blade('挑斩','rise',[[60,10,1,'lift']]),
