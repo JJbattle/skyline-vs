@@ -139,6 +139,20 @@ def mobile_checks(page):
      window.requestAnimationFrame=fn=>fn===frame?0:raf(fn)
      menu(1);start(true)
     }""")
+    # A steady HUD must leave SVG clip rectangles and the accessible BP meter alone.
+    for pilot in (0,1):
+        writes = evaluate("""id=>{
+          pick=id;start(true)
+          const observer=new MutationObserver(()=>{})
+          const nodes=[$('boost'),...['u','l','i','o'].map(k=>$('fill-'+k))]
+          for(const node of nodes)observer.observe(node,{attributes:true})
+          for(let i=0;i<120;i++)drawHud()
+          const changes=observer.takeRecords().map(r=>r.target.id+'.'+r.attributeName)
+          observer.disconnect()
+          return changes
+        }""",pilot)
+        assert not writes,(pilot,len(writes),writes[:7])
+    print('Both pilots: no redundant meter or arc writes over 120 steady HUD updates',flush=True)
     for w, h in [(568,320),(640,360),(667,375),(740,320),(812,375),(915,412),(1024,768),(844,390)]:
         resize(w,h)
         errors = evaluate(layout)
@@ -203,10 +217,14 @@ def mobile_checks(page):
                     end=point(target)
                     send('Start',home)
                     if slow:
-                        # Slow straight swipes also cross other primary buttons.
+                        # Include CDP dispatch time in each 22 ms step. Adding a full
+                        # sleep after dispatch can turn a crossing into a deliberate dwell.
                         for n in range(1,11):
+                            deadline=time.monotonic()+.022
                             send('Move',{'id':1,**{v:home[v]+(end[v]-home[v])*n/10 for v in ('x','y')}})
-                            page.wait_for_timeout(22)
+                            remaining=deadline-time.monotonic()
+                            if remaining>0:
+                                page.wait_for_timeout(remaining*1000)
                             tick(2)
                     else:
                         send('Move',end)
@@ -485,6 +503,8 @@ def mobile_checks(page):
         meter=evaluate("""()=>{
           const bar=$('boost'),fill=bar.querySelector('i'),box=fill.getBoundingClientRect()
           const css=getComputedStyle(bar)
+          if(+bar.getAttribute('aria-valuenow')!==Math.round(P.energy)||
+             +bar.getAttribute('aria-valuemax')!==P.maxBP)throw Error('BP meter out of sync')
           return {state:bar.dataset.state,ratio:box.height/bar.clientHeight,bottom:box.bottom,
              color:css.getPropertyValue('--glow').trim(),pulse:css.animationName,energy:P.energy/P.maxBP,
              oh:bar.querySelector('b').offsetWidth>0,intercept:css.pointerEvents,txt:bar.innerText}

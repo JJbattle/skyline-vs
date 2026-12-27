@@ -190,6 +190,11 @@ function hud(){
 }
 let lastCombo=''
 function txt(id,t){const el=$(id);if(el.textContent!==String(t))el.textContent=t}
+// Read the live node so a rebuilt HUD never inherits stale cached values.
+function hudAttr(el,key,value){
+ const next=String(value)
+ if(el.getAttribute(key)!==next)el.setAttribute(key,next)
+}
 const slotLabels={j:'射',k:'格',u:'射Ⅰ',l:'射Ⅱ',i:'格Ⅰ',o:'格Ⅱ'}
 function availability(k){
  const m=P.spec.moves[P.spec.slots[k]]
@@ -226,9 +231,8 @@ function drawLoadout(){
    row.lastElementChild.style.width=clamp(progress*100,0,100)+'%'
    row.classList.toggle('empty',progress===0)
   }
-  if($('fill-'+k)){
-   $('fill-'+k).setAttribute('y',((k==='i'||k==='o')?171:300)-165*progress)
-  }
+  const fill=$('fill-'+k)
+  if(fill)hudAttr(fill,'y',((k==='i'||k==='o')?171:300)-165*progress)
  }
  let charges=[]
  if(P.form==='sword')charges.push('断界 '+Math.floor(100*Math.max(0,...[...holds.values()].map(h=>swordCharge(h))))+'%')
@@ -244,10 +248,10 @@ function drawHud(){
  txt('clock',training?'∞':Math.ceil(Math.max(0,time)))
  txt('form',pilots[P.id].name+' · '+(P.seed?(P.blink?'星燃 · 瞬身就绪':'星燃'):P.spec.name))
  const boost=$('boost'),ratio=clamp(P.energy/P.maxBP,0,1)
- boost.dataset.state=ratio<=0?'overheat':P.recharging&&ratio<1?'refill':ratio<.25?'low':'normal'
+ hudAttr(boost,'data-state',ratio<=0?'overheat':P.recharging&&ratio<1?'refill':ratio<.25?'low':'normal')
  boost.firstElementChild.style.height=ratio*100+'%'
- boost.setAttribute('aria-valuemax',P.maxBP)
- boost.setAttribute('aria-valuenow',Math.round(P.energy))
+ hudAttr(boost,'aria-valuemax',P.maxBP)
+ hudAttr(boost,'aria-valuenow',Math.round(P.energy))
  drawInputLog()
  const status={capture:'捕缚',launch:'击飞 · 推进受身',knockdown:'倒地',forcedDown:'强制倒地',
   prone:P.forced?'强制倒地':'倒地 · 推进起身',rising:'起身',stagger:'硬直',recoil:'硬直',landing:'落地硬直'}

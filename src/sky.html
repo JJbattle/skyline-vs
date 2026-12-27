@@ -42,8 +42,8 @@ body{margin:0;background:#09192d;color:var(--w);font:700 16px Arial,"Microsoft Y
 .arc{position:absolute;top:0;height:100%;width:calc(1.04 * var(--pad));overflow:visible;filter:drop-shadow(0 2px 3px #081837aa)}
 .arc.left{left:0}
 .arc.right{right:0;transform:scaleX(-1)}
-.arc path{pointer-events:visiblePainted;fill:#091830c9;stroke:#d7efff99;stroke-width:4px}
-.arc use{pointer-events:none;fill:var(--tint);opacity:.85}
+.arc path{pointer-events:var(--arc-hit,visiblePainted);fill:#091830c9;stroke:#d7efff99;stroke-width:4px}
+.arc use{--arc-hit:none;pointer-events:none;fill:var(--tint);opacity:.85}
 .arc text{pointer-events:none;font:bold 19px system-ui;fill:white;paint-order:stroke;stroke:#0a132c;stroke-width:2px;text-anchor:middle}
 .arc.right text{transform:scaleX(-1) translateX(-104px)}
 #buttons button.held.melee-target{background:radial-gradient(circle at 48% 35%,#fff8bf,#ffca43 73%);border-color:#fff9c4;color:#30200b;text-shadow:none;box-shadow:0 0 0 2px #603809,0 0 14px #ffc638}
