@@ -380,6 +380,19 @@ def mobile_checks(page):
     check_home(j)
     tick(25)
     assert evaluate(commands)==['u','u']
+    evaluate('start(true)')
+    send('Start',stick)
+    send('Start',stick,point(k))
+    send('Move',stick,point('#zone-u'))
+    send('End')
+    tick(1)
+    assert evaluate("P.drones[0].mode==='away'&&P.pools.pod.n===9&&!holds.size&&stickId===null")
+    tick(35)
+    assert evaluate("P.drones[0].mode==='return'&&shots.length===1&&shots[0].m===P.spec.moves.pod")
+    tick(45)
+    assert evaluate("E.hp===570&&!P.drones[0].mode&&P.pools.br.n===10&&P.pools.pod.n===9")
+    assert evaluate(commands)==['u']
+    print('Directional touch pod fired once and returned without a rifle input',flush=True)
     print('Sustained pod deployment followed its cooldown and stopped on release',flush=True)
 
     evaluate("()=>{pick=0;start(true)}")

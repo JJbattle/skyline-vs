@@ -1984,7 +1984,7 @@ function updateDrones(b,t,dt){
    fireBolt(b,t,p,b.spec.moves.volley,d.aim,d.epoch===t.epoch);d.mode='return'
   }else if(d.mode==='return'&&p.distanceTo(dest)<1){
    d.mode=null;d.o.visible=false;d.pod.visible=true
-  }else if(d.mode==='away'&&p.distanceTo(dest)<1&&d.age>.32)firePod(b,t,d)
+  }else if(d.mode==='away'&&p.distanceTo(goal)<1&&d.age>.32)firePod(b,t,d)
   else if(d.age>rules.orbit.standby)d.mode='return'
  }
 }

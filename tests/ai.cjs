@@ -14,7 +14,7 @@ async function sample(){
   await page.goto(pathToFileURL(resolve('index.html')).href)
   const stats=await page.evaluate(()=>{
    // Run entire matches synchronously so the render loop cannot add ticks.
-   const stats={rounds:0,steps:0,guards:0,thrusts:0,sword:0,blast:0}
+   const stats={rounds:0,steps:0,guards:0,flankShots:0,thrusts:0,sword:0,blast:0}
    const random=Math.random
    soundOn=false
    try{
@@ -26,7 +26,16 @@ async function sample(){
      start(true)
      for(let tick=0;tick<9000&&!restartIn;tick++){
       const prev=bots.map(b=>[b.step,b.guard,b.cast?.key,b.form])
+      const away=bots[1].drones.filter(d=>d.mode==='away')
+      const existing=away.length?new Set(shots):null
       simulate(.01)
+      const returning=away.filter(d=>d.mode==='return')
+      if(returning.length){
+       const rounds=shots.filter(a=>a.m===forms.orbit.moves.pod&&!existing.has(a))
+       if(returning.some(d=>d.age>=rules.orbit.standby))throw Error('flank timeout at seed '+79*i)
+       if(rounds.length<returning.length)throw Error('flank returned without firing at seed '+79*i)
+       stats.flankShots+=returning.length
+      }
       bots.forEach((b,k)=>{
        const [step,guard,cast,form]=prev[k]
        if(!step&&b.step)stats.steps++

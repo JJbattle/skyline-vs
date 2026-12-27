@@ -111,6 +111,30 @@
   check(P.pools.missile.n===7,'missile count '+P.pools.missile.n)
   drawHud();check($('ammo-u').textContent===$('ammo-k').textContent,'ammo displays')
  })
+ test('directional pod fires once at the moving flank and returns',()=>{
+  for(const dist of [10,54]){
+   fresh(1);P.p.z=dist/2;E.p.z=-dist/2
+   key('u',1);const d=P.drones[0]
+   check(d.mode==='away'&&!d.pod.visible&&d.o.visible&&P.pools.pod.n===9,'launch')
+   tick(28)
+   check(!shots.length&&d.mode==='away','early fire')
+   E.p.x+=4
+   for(let i=0;i<80&&!shots.length;i++)tick()
+   check(shots.length===1&&shots[0].m===P.spec.moves.pod&&d.mode==='return','no automatic shot')
+   check(d.o.position.distanceTo(center(E).add(d.offset))<1&&d.age>=.32,'wrong firing position')
+   check(shots[0].epoch===(redLock(P,E)?E.epoch:-1),'tracking')
+   tick(100)
+   check(E.hp===570&&E.hits===1&&P.pools.pod.n===9&&P.pools.br.n===10,'single hit / cost')
+   check(!d.mode&&d.pod.visible&&!d.o.visible&&!shots.length,'recovery')
+  }
+ })
+ test('directional pod respects protection and training reset',()=>{
+  fresh(1);E.inv=1;key('u',-1);tick(36)
+  check(shots.length===1,'no shot')
+  tick(60);check(E.hp===600&&!E.hits,'bypassed protection')
+  fresh(1);key('u',0,1);tick(20);fresh(1);tick(60)
+  check(!shots.length&&P.drones.every(d=>!d.mode&&d.pod.visible&&!d.o.visible)&&E.hp===600,'stale pod')
+ })
  test('stationary pods fire only on emission / SEED cycle',()=>{
   fresh(1)
   for(let i=0;i<8;i++){key('u');tick(20)}
