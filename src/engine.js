@@ -6,7 +6,14 @@ S.background=new T.Color(0x80c8fa);S.fog=new T.FogExp2(0xcbe5fa,.006)
 S.add(new T.HemisphereLight(0xfffaff,0xb0bbda,1.85))
 let sun=new T.DirectionalLight(0xffedce,2.45);sun.position.set(-30,60,32);S.add(sun)
 let cube=new T.BoxGeometry(),edge=new T.EdgesGeometry(cube),line=new T.LineBasicMaterial({color:0x111c37,transparent:true,opacity:.47}),mats={}
-function group(parent,x=0,y=0,z=0){let g=new T.Group();g.position.set(x,y,z);parent.add(g);return g}
+// Only rig and equipment groups use this factory. Skip hidden branches during
+// the scene walk, but keep updateWorldMatrix for explicit socket queries.
+class RigGroup extends T.Group{
+ updateMatrixWorld(force){
+  if(this.visible!==false)super.updateMatrixWorld(force)
+ }
+}
+function group(parent,x=0,y=0,z=0){let g=new RigGroup();g.position.set(x,y,z);parent.add(g);return g}
 function mesh(parent,geo,mat,x,y,z){let o=new T.Mesh(geo,mat);o.position.set(x,y,z);parent.add(o);return o}
 function box(p,x,y,z,w,h,d,c,r=0,outline=false){let o=mesh(p,cube,mats[c]??=new T.MeshStandardMaterial({color:c,roughness:.58,metalness:.13}),x,y,z);o.scale.set(w,h,d);o.rotation.z=r;if(outline)o.add(new T.LineSegments(edge,line));return o}
 let white=0xf6faff,ink=0x172740,gold=0xffbe27,red=0xf54825,blue=0x2649bb,cyan=0x43ffef

@@ -5,7 +5,13 @@
  const render=()=>{
   drawBattle(.01);R.render(S,C)
   check(!R.getContext().isContextLost()&&R.info.render.triangles>0,'WebGL')
-  S.traverseVisible(o=>check(o.matrixWorld.elements.every(Number.isFinite),o.name+' 非法变换'))
+  const expected=new T.Matrix4()
+  S.traverseVisible(o=>{
+   check(o.matrixWorld.elements.every(Number.isFinite),o.name+' 非法变换')
+   expected.compose(o.position,o.quaternion,o.scale)
+   if(o.parent)expected.premultiply(o.parent.matrixWorld)
+   check(o.matrixWorld.equals(expected),o.name+' 可见首帧变换滞后')
+  })
  }
  const tick=n=>{for(let i=0;i<n;i++)simulate(.01)}
  const part=name=>{
@@ -160,6 +166,16 @@
   check(!part('HeldDisc')&&part('Rifle_R')&&!shots.length,'重开清除手持镖')
   fresh();render();mounted('force','Wing_R');verifyArmor()
   const [wing,blade,gun]=P.racks
+  // A reserve pack stays in the scene, but should only update on explicit queries.
+  const reserve=blade.o,child=reserve.children[0],home=reserve.position.clone()
+  check(reserve.parent===S&&!reserve.visible&&child,'备用背包')
+  const pos=child.getWorldPosition(new V()),old=child.matrixWorld.clone()
+  try{
+   reserve.position.x+=3
+   S.updateMatrixWorld(true)
+   check(child.matrixWorld.equals(old),'隐藏分支仍逐帧更新')
+   check(child.getWorldPosition(new V()).distanceTo(pos.setX(pos.x+3))<1e-6,'隐藏挂点主动查询')
+  }finally{reserve.position.copy(home)}
   const pelvis=part('Pelvis').position.y,force=part('Wing_R'),base=P.p.clone(),centerBefore=center(P)
   P.split=.23;render()
   check(part('Torso').position.y>1.5&&part('Pelvis').position.y===pelvis&&P.p.equals(base)&&center(P).equals(centerBefore),'错身')
@@ -251,7 +267,7 @@
   tick(165);render();mounted('force','Wing_L')
   check(P.base.visible&&P.inv>0,'再出击')
 
-  return poses+' pose samples / '+flights+' lateral flights / disc handoff, Cinder forms, Orbit wings, volley, return, guard and reset passed'
+  return poses+' pose samples / '+flights+' lateral flights / hidden rigs, disc handoff, Cinder forms, Orbit wings, volley, return, guard and reset passed'
  }finally{menu(0)}
 }
 
