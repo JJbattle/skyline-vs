@@ -38,7 +38,22 @@ def mobile_checks(page):
         return {'id': pointer, 'x': box['x'] + box['width']/2 + dx, 'y': box['y'] + box['height']/2}
 
     def send(kind, *points):
+        # CDP can acknowledge touchCancel before dispatching pointercancel.
+        # Wait only for event delivery, never for the game state being asserted.
+        if kind=='Cancel':
+            evaluate("""()=>{
+              const ids=new Set(holds.keys())
+              if(stickId!==null)ids.add(stickId)
+              window.pendingCancels=ids
+              if(ids.size)window.addEventListener('pointercancel',function received(e){
+                ids.delete(e.pointerId)
+                if(!ids.size)window.removeEventListener('pointercancel',received,true)
+              },true)
+            }""")
         client.send('Input.dispatchTouchEvent', {'type': 'touch'+kind, 'touchPoints': list(points)})
+        if kind=='Cancel':
+            page.wait_for_function('window.pendingCancels.size===0',polling=10,timeout=2000)
+            evaluate('delete window.pendingCancels')
 
     def resize(w, h):
         page.set_viewport_size({'width': w, 'height': h})
@@ -188,6 +203,20 @@ def mobile_checks(page):
         {'i':"P.cast?.key==='arc'",'u':"P.cast?.key==='reflect'",'o':"P.recall?.form==='sword'",'l':"P.cast?.key==='split'"},
         {'i':"P.attack?.key==='cross'&&P.energy===110",'u':"P.pools.pod.n===9&&P.drones.some(d=>d.mode==='standby')",
          'o':"P.guard>0&&!P.cast&&!P.attack",'l':"P.seed>4.9&&P.gauge===0"}]
+    def slow_drag(home,end,steps):
+        visited=set()
+        for n in range(1,steps+1):
+            deadline=time.monotonic()+.022
+            send('Move',{'id':1,**{v:home[v]+(end[v]-home[v])*n/steps for v in ('x','y')}})
+            remaining=deadline-time.monotonic()
+            if remaining>0:
+                page.wait_for_timeout(remaining*1000)
+            visited.add(evaluate("""()=>{
+              simulate(.01);simulate(.01);drawHud()
+              return [...holds.values()][0].candidate
+            }"""))
+        return visited
+
     def melee_focus(src, key):
         assert evaluate("""([sel,key])=>{
           const face=document.querySelector(sel)
@@ -219,13 +248,7 @@ def mobile_checks(page):
                     if slow:
                         # Include CDP dispatch time in each 22 ms step. Adding a full
                         # sleep after dispatch can turn a crossing into a deliberate dwell.
-                        for n in range(1,11):
-                            deadline=time.monotonic()+.022
-                            send('Move',{'id':1,**{v:home[v]+(end[v]-home[v])*n/10 for v in ('x','y')}})
-                            remaining=deadline-time.monotonic()
-                            if remaining>0:
-                                page.wait_for_timeout(remaining*1000)
-                            tick(2)
+                        slow_drag(home,end,10)
                     else:
                         send('Move',end)
                     pos=check_drag(src,key)
@@ -264,6 +287,36 @@ def mobile_checks(page):
     print('Touch disc release followed by separate melee tap passed from both buttons',flush=True)
     evaluate("delete document.elementFromPoint")
     print('40 touch routes passed with DOM hit testing disabled: both pilots and primaries, 5 targets, fast and slow',flush=True)
+
+    # Small, steady movements across Shot must not count as a stop on it.
+    for w,h in [(568,320),(844,390)]:
+        resize(w,h)
+        for pilot in (0,1):
+            evaluate("id=>{pick=id;start(true);if(id)P.gauge=rules.orbit.seed}",pilot)
+            home,end=point(k),point('#zone-l')
+            send('Start',home)
+            crossed='j' in slow_drag(home,end,32)
+            check_drag(k,'l')
+            assert crossed and evaluate(commands)==['l'],(w,pilot,evaluate('P.history'))
+            assert evaluate("P.seed>0&&P.gauge===0" if pilot else "P.cast?.key==='split'")
+            send('End')
+            tick(1)
+            check_home(k)
+            assert evaluate(commands)==['l'] and evaluate("P.history.some(e=>e.type==='release'&&e.heldMs>500)")
+    # A real stop with slight fingertip jitter must still submit once before release.
+    evaluate("()=>{pick=0;start(true)}")
+    send('Start',point(k))
+    send('Move',point(j))
+    for dx in (1,-1,1):
+        page.wait_for_timeout(30)
+        send('Move',point(j,dx=dx))
+        tick(1)
+    assert evaluate(commands)==['j'] and evaluate("P.cast?.key==='br'")
+    send('End')
+    tick(1)
+    assert evaluate(commands)==['j']
+    check_home(k)
+    print('Both pilots crossed Shot to Special Shot II without extra fire; deliberate stop fired once',flush=True)
 
     # A single stroke in one simulation frame, without dwell or an 85 ms debounce.
     evaluate("()=>{pick=0;start(true)}")

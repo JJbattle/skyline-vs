@@ -240,8 +240,8 @@ function drag(e){
   const crossing=zone!==h.k&&(zone==='j'||zone==='k')
   enterZone(h,crossing?'':zone,now)
   highlightTargets()
- }else if(zone!==h.zone&&Math.hypot(x-h.x,y-h.y)>rules.input.slop){
-  // A pass through a primary on the way to an arc must settle before it fires.
+ }else if(zone!==h.zone&&Math.hypot(x-h.x,y-h.y)>rules.input.settlePx){
+  // Track small steps from the last dwell anchor, independently of drag initiation.
   h.entered=performance.now();h.x=x;h.y=y
  }
 }
