@@ -1,6 +1,6 @@
 // Run in the actual bundled document. No test code is included in release.py.
 () => {
- const check=(v,m)=>{if(!v)throw Error('赤焰 / '+m)}
+ const check=(v,m)=>{if(!v)throw Error('双机 / '+m)}
  const fresh=()=>{pick=0;start(true)}
  const render=()=>{
   drawBattle(.01);R.render(S,C)
@@ -23,44 +23,62 @@
   check(P.jet.visible&&!P.body.visible&&part('CoreWing'),'核心')
  }
  try{
-  // Check the actual armour colours on both sides without depending on part order.
-  const panels=new Map(cinderParts(0).map(p=>[p.name,new Set(p.t.map(([i])=>cinderPalette[i]))]))
-  const paint=(name,...colors)=>check(colors.every(c=>panels.get(name)?.has(c)),'空战配色 '+name)
-  paint('Helmet','e32032','20f6ff')
-  paint('Torso','1954bf','ffbe29','e32032')
-  paint('Shield_L','e32032','ffbe29')
+  // Test the embedded Blender material slots and indexed geometry, not the retired shell palette.
+  const panels=mode=>new Map(armorJoints[mode].map(([name,,,pairs])=>
+   [name,new Set(pairs.filter((_,i)=>i%2))]))
+  const paint=(set,name,...colors)=>check(colors.every(c=>set.get(name)?.has(c)),'外甲 '+name)
+  const air=panels(0),red=panels(1),blue=panels(2),orbit=panels(4)
+  paint(air,'Helmet',1,6,11)
+  paint(air,'Torso',6,12)
+  paint(air,'Foot_R',6)
+  paint(air,'Foot_L',7)
+  paint(blue,'Optic_L',11)
   for(const side of ['L','R']){
-   paint('Wing_'+side,'1b2842','e32032')
-   paint('Foot_'+side,'e32032')
-   paint('Knee_'+side,'ffbe29')
+   paint(air,'Wing_'+side,9,6)
+   paint(red,'Knee_'+side,6,1)
+   paint(blue,'Knee_'+side,7,1)
+   paint(orbit,'Halo_'+side,10)
+   for(let i=0;i<4;i++)paint(orbit,'Feather'+i+'_'+side,1,15,10)
   }
-  fresh();render();mounted('force','Wing_R')
+  const verifyArmor=()=>{
+   let tris=0
+   P.base.traverseVisible(o=>{
+    if(o.material!==armorMaterial)return
+    const g=o.geometry,n=g.attributes.position.count
+    check(g.userData.source==='ART 02'&&g.index.count%3===0,'网格来源及索引')
+    for(const a of ['normal','color','emission'])check(g.attributes[a].count===n,a)
+    check(g.index.array.every(i=>i<n),'顶点越界')
+    tris+=g.index.count/3
+   })
+   check(tris>11500&&tris<20000,'外甲面数 '+tris)
+  }
+  fresh();render();mounted('force','Wing_R');verifyArmor()
   const [wing,blade,gun]=P.racks
-  const force=part('Wing_R'),base=P.p.clone(),centerBefore=center(P)
+  const pelvis=part('Pelvis').position.y,force=part('Wing_R'),base=P.p.clone(),centerBefore=center(P)
   P.split=.23;render()
-  check(part('Torso').position.y>1.5&&part('Pelvis').position.y<2.5&&P.p.equals(base)&&center(P).equals(centerBefore),'错身')
+  check(part('Torso').position.y>1.5&&part('Pelvis').position.y===pelvis&&P.p.equals(base)&&center(P).equals(centerBefore),'错身')
   detach()
   check(wing.state==='launch'&&wing.o.parent===S&&wing.o.getObjectByName('Wing_R')===force,'分离')
   tick(60);render()
   check(wing.state==='parked'&&wing.marker.visible,'停放')
   summon(P,'sword');render();check(blade.state==='delivery','初次投送')
-  tick(105);render();mounted('sword','FlameBlade_R')
+  tick(105);render();mounted('sword','FlameBlade_R');verifyArmor()
   const edge=part('Edge_R'),still=edge.quaternion.clone()
   hold(-777,'u',null,performance.now()-1000);render()
   check(edge.scale.z>1.35&&!still.equals(edge.quaternion),'断界蓄力')
   finishHold(-777);tick(41);render()
-  check(P.attack?.key==='sweep'&&edge.scale.z>4&&P.tip.parent===edge&&!part('Edge_L'),'断界挥砍')
+  check(P.attack?.key==='sweep'&&edge.scale.z>4&&P.tip.parent===edge&&!part('Edge_L')&&part('TwinBlade'),'断界挥砍')
   tick(145);render()
-  check(!P.attack&&edge.scale.z===1&&part('Edge_L'),'收剑')
+  check(!P.attack&&edge.scale.z===1&&part('Edge_L')&&!part('TwinBlade'),'收剑')
   queue('o',{x:0,z:0});tick(2);render()
   const a=edge.quaternion.clone();tick(9);render()
   check(P.guard>0&&!a.equals(edge.quaternion)&&part('Edge_L'),'光束格挡')
   tick(201);detach();tick(60);render()
   check(blade.o.visible&&blade.o.getObjectByName('Edge_R').visible,'收纳双剑')
-  summon(P,'blast');tick(105);render();mounted('blast','WaveCannon_R')
+  summon(P,'blast');tick(105);render();mounted('blast','WaveCannon_R');verifyArmor()
   const scope=part('Optic_L'),rest=scope.rotation.x
   queue('j',{x:0,z:0});tick(25);render()
-  check(P.cast?.key==='heavy'&&part('WaveCannon_R').rotation.x>1&&scope.rotation.x<rest,'双炮与炮镜')
+  check(P.cast?.key==='heavy'&&part('WaveCannon_R').rotation.x>1&&scope.rotation.x>rest,'双炮与炮镜')
   tick(70);detach();tick(60);render()
   check(gun.marker.visible,'炮战停放')
   summon(P,'force');render();check(wing.state==='return','召回')
@@ -69,8 +87,22 @@
   const count=R.info.memory.geometries
   for(let j=0;j<3;j++){fresh();render();check(R.info.memory.geometries<=count,'重复分配')}
   check(P.racks.slice(1).every(r=>!r.o.visible&&!r.marker.visible),'清场')
-  pick=1;start(true);render()
+  pick=1;start(true);render();verifyArmor()
   check(E.id===0&&E.body.visible&&E.pack.getObjectByName('Wing_L')&&P.pods.length===8,'换边')
+  const width=()=>P.pods.reduce((n,p)=>Math.max(n,Math.abs(p.position.x)),0)
+  P.pose({dt:1})
+  const closed=width()
+  P.pose({dt:1,special:.5})
+  check(width()>closed+.5&&part('Halo_R'),'星燃展翼')
+  const complete=()=>P.drones.every(d=>d.pod.visible&&!d.o.visible&&!d.mode)
+  check(complete()&&launchVolley(P,E),'星环连射')
+  render()
+  check(P.pods.filter(p=>p.visible).length===8-rules.comboShot.count,'离舰空位')
+  check(P.drones.every(d=>d.pod.visible!==d.o.visible),'离舰无重影')
+  tick(230)
+  check(complete(),'浮游归位')
+  check(deploy(P,E,{x:0,z:0})&&!P.pods[0].visible,'单枚待机')
+  start(true);render();check(complete(),'重开收翼')
   // Sample every configured animation, including branches that require a prior hit.
   // This checks the rig, not the legality of issuing a move (combat.js covers that).
   let poses=0
@@ -113,6 +145,7 @@
   tick(165);render();mounted('force','Wing_L')
   check(P.base.visible&&P.inv>0,'再出击')
 
-  return poses+' pose samples / Cinder: forms, split, racks, charge, guard, cannons, reset and opponent passed'
+  return poses+' pose samples / Cinder forms, Orbit wings, volley, return, guard and reset passed'
  }finally{menu(0)}
 }
+

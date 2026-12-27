@@ -5,8 +5,8 @@ function lens(fov,offsetX=0,offsetY=0){
 }
 function hangar(dt){
  const b=bots[pick],vertical=C.aspect<=1
- const dist=vertical?Math.max(20,(b.id?13:10.8)/C.aspect):Math.max(11.8,(b.id?17.8:14)/C.aspect)
- lens(47,vertical?0:.188,vertical?.188:.003)
+ const dist=vertical?Math.max(20,(b.id?13:10.8)/C.aspect):Math.max(b.id?13.1:11.8,(b.id?18.4:14)/C.aspect)
+ lens(47,vertical?0:b.id?.166:.188,vertical?.188:.003)
  C.position.set(0,2.68,dist);C.lookAt(0,3.85,0)
  b.base.rotation.y=(pick?-.38:-.42)+turned+.115*Math.sin(age*.78)
  b.p.y=.23+.092*Math.sin(age*2.21)
@@ -76,3 +76,4 @@ function frame(){
 let refresh=true
 window.addEventListener('resize',()=>{refresh=true})
 menu();frame()
+
