@@ -154,7 +154,7 @@ function volleyIntercept(t,origin,target,speed){
  return aim
 }
 // Thin swept fins with bright leading edges. Visual only, no change to swept sphere tests.
-function discMesh(origin,twin){
+function discMesh(origin,twin,parent=S){
  const pos=[],colors=[]
  const fin=new T.Color(twin?0xff6033:0xffac34),tip=new T.Color(0xfff7e1)
  for(const s of [-1,1]){
@@ -168,7 +168,7 @@ function discMesh(origin,twin){
  const g=new T.BufferGeometry()
  g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
  g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
- const o=mesh(S,g,new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true}),...origin.toArray())
+ const o=mesh(parent,g,new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true}),...origin.toArray())
  return o
 }
 function fireBolt(b,t,origin,m,target,tracking,scale=1,slant=0){

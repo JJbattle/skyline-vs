@@ -132,6 +132,32 @@
     flights++
    }
   }
+  // Sample the real cast, projectile and manual cancel, including skipped release frames.
+  for(const hz of [20,30,60,120]){
+   fresh();P.p.z=8;E.p.z=-8
+   const dt=1/hz,wrist=part('Wrist_R')
+   const localHand=()=>P.base.worldToLocal(wrist.getWorldPosition(new V()))
+   const frame=()=>{
+    for(let t=dt;t>1e-7;t-=1/90)simulate(Math.min(t,1/90))
+    drawBattle(dt)
+   }
+   submit(P,'i');frame()
+   check(part('HeldDisc')&&!part('Rifle_R')&&!shots.length,'空战持镖')
+   for(let i=0;i<hz&&!shots.length;i++)frame()
+   check(shots.length===1&&shots[0].m===P.spec.moves.arc&&!part('HeldDisc')&&!part('Muzzle'),'投镖交接')
+   check(!P.attack&&P.pools.br.n===10&&P.pools.disc.n===0,'单投误追击或误扣弹')
+   const before=localHand()
+   submit(P,'k');frame()
+   check(P.attack?.key==='front'&&P.attack.route==='cancel'&&part('BladeTip'),'投镖接突刺')
+   check(localHand().distanceTo(before)<1.1,'投镖接突刺手腕跳变 '+hz)
+   const pose=localHand()
+   drawBattle(dt)
+   check(pose.distanceTo(localHand())<1e-6,'定格时手腕漂移')
+  }
+  fresh();submit(P,'i');tick(5);drawBattle(.01)
+  check(part('HeldDisc'),'投镖前摇')
+  fresh();drawBattle(.01)
+  check(!part('HeldDisc')&&part('Rifle_R')&&!shots.length,'重开清除手持镖')
   fresh();render();mounted('force','Wing_R');verifyArmor()
   const [wing,blade,gun]=P.racks
   const pelvis=part('Pelvis').position.y,force=part('Wing_R'),base=P.p.clone(),centerBefore=center(P)
@@ -225,7 +251,7 @@
   tick(165);render();mounted('force','Wing_L')
   check(P.base.visible&&P.inv>0,'再出击')
 
-  return poses+' pose samples / '+flights+' lateral flights / Cinder forms, Orbit wings, volley, return, guard and reset passed'
+  return poses+' pose samples / '+flights+' lateral flights / disc handoff, Cinder forms, Orbit wings, volley, return, guard and reset passed'
  }finally{menu(0)}
 }
 

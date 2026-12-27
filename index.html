@@ -973,16 +973,21 @@ function cinderRobot(){
    a.stowed.name='Edge_'+(a.s<0?'R':'L')
   }
  }
- let rig=forms3d.force,join=0,depart=0,lastAttack=null
+ // A reusable prop only. The flying disc remains owned by the combat simulation.
+ const heldDisc=discMesh(new V(0,-.28,.08),false,forms3d.force.Wrist_R)
+ heldDisc.name='HeldDisc'
+ heldDisc.visible=false
+ const throwArm=new T.Quaternion(),throwElbow=new T.Quaternion()
+ let rig=forms3d.force,join=0,depart=0,lastAttack=null,throwSerial=null,throwYaw=0
  function resetVisual(){
-  join=depart=0;lastAttack=null
+  join=depart=0;lastAttack=null;throwSerial=null;heldDisc.visible=false
   jet.rotation.set(0,0,0)
  }
  function selectVisual(form){
   const core=form==='core'
   join=!core&&jet.visible?.21:0
   depart=core?.18:0
-  lastAttack=null
+  lastAttack=null;throwSerial=null;heldDisc.visible=false
   rig=forms3d[core?'force':form]
   for(const r of Object.values(forms3d))r.root.visible=!core&&r===rig
   b.pack=rig.mount;b.tip=rig.tip;b.muzzle=rig.muzzle||rig.WaveCannon_R
@@ -1041,6 +1046,11 @@ function cinderRobot(){
   shadow.scale.setScalar(Math.max(.36,1-base.position.y*.027))
   join=Math.max(0,join-dt);depart=Math.max(0,depart-dt)
   const action=menu?null:b.attack,cast=menu?null:b.cast,key=cast?.key
+  const throwing=key==='arc'
+  heldDisc.visible=throwing&&!cast.fired
+  const followThrow=throwSerial!=null&&action?.serial===throwSerial+1&&action.key==='front'&&action.route==='cancel'
+  if(!followThrow)throwSerial=null
+  const blend=followThrow?1-smooth(action.age,0,.085):0
   const sword=rig===forms3d.sword,blast=rig===forms3d.blast
   const busy=!!b.reaction||menu||!b.hp||!!b.respawn
   const player=!busy&&b===P&&controller(b)==='player'
@@ -1078,20 +1088,26 @@ function cinderRobot(){
   const arc=(swing*2-1)*(back?-1:1),prep=guard||kind?0:charge
   const turn=spin?side*PI*2*smooth(phase,.02,.84):cut||sweep?arc*1.07*atk:thrust?(.72*swing-.42)*atk:0
   const crouch=(sweep?atk*(.26+.47*(1-swing)):prep*.52)+.23*atk+.18*aim+.13*guard
-  const run=h.run,lock=cast?smooth(cast.age,0,cast.move.wind)*(1-smooth(cast.age,cast.duration-.17,cast.duration)):0
+  // Draw back, sweep across the body, then follow through after release.
+  const swingOut=throwing?smooth(cast.age,cast.move.wind*.42,cast.move.wind+.024):0
+  const windup=throwing?smooth(cast.age,0,cast.move.wind*.55)*(1-swingOut):0
+  const reach=throwing?swingOut*(1-smooth(cast.age,cast.move.wind+.065,cast.duration)):0
+  if(throwing)throwYaw=-.28*windup+.19*reach
+  const kick=throwing?0:h.kick
+  const run=h.run,lock=cast&&!throwing?smooth(cast.age,0,cast.move.wind)*(1-smooth(cast.age,cast.duration-.17,cast.duration)):0
   const {Pelvis:hip,Torso:torso,Helmet:head}=rig
   hip.position.set(-.092*h.roll,hip.userData.rest.y+(menu?.042*pulse:.016*pulse)-.32*run+.085*h.roll*h.roll
-   -.29*h.sink-.18*h.drive-2.74*fall-crouch-.17*join,.15*atk-.074*h.kick)
+   -.29*h.sink-.18*h.drive-2.74*fall-crouch-.17*join,.15*atk-.074*kick)
   hip.rotation.set(-1.44*fall-.24*stun+.31*h.pitch+.09*atk,.11*stride+.21*turn,-.34*h.bank+stun*.12)
   torso.position.y=torso.userData.rest.y+split*1.45+join*2.15
-  torso.rotation.set(-.09*stun+.69*h.pitch+.24*h.sink+.44*crouch-.12*h.kick+(overhead?.56*arc:rise?-.33*arc:thrust?.35:0)*atk,
-   .79*turn-.24*stride+(menu?.114:0)-prep*.54+.24*lock*(blast?0:1),
+  torso.rotation.set(-.09*stun+.69*h.pitch+.24*h.sink+.44*crouch-.12*kick+(overhead?.56*arc:rise?-.33*arc:thrust?.35:0)*atk,
+   .79*turn-.24*stride+(menu?.114:0)-prep*.54+.24*lock*(blast?0:1)+throwYaw*(throwing?1:blend),
    -.66*h.bank+(cut?.18:rise?.24:sweep?-.32*arc:0)*atk)
   head.rotation.set(-hip.rotation.x*.31-.56*torso.rotation.x+(menu?.096:.017*pulse),spin?0:-torso.rotation.y*.61,-torso.rotation.z*.41)
   rig.Core_Nose.position.z=.45+join*1.5+.142*detach
   if(blast)rig.Optic_L.rotation.x=.061*aim
   if(rig.rifle){
-   rig.rifle.visible=!kind&&!guard&&(!sword||key==='burst')
+   rig.rifle.visible=!throwing&&!kind&&!guard&&(!sword||key==='burst')
    rig.muzzle.visible=rig.rifle.visible&&fire>.64
   }
   if(rig.Shield_L)rig.Shield_L.visible=key!=='reflect'||!cast.fired
@@ -1113,7 +1129,12 @@ function cinderRobot(){
     ax+=(-1.14-ax)*lock+.15*h.kick;ex+=(-.4-ex)*lock;ay+=.07*lock;az*=1-lock
    }
    if(key==='lance'&&right){ax-=lock*(2.56-1.36*smooth(cast.age,0,cast.move.wind));ay+=lock*.28}
-   if(key==='reflect'&&!right||key==='twin'||key==='arc'&&right){
+   if(throwing&&right){
+    ax-=.38*windup+.91*reach;ay+=-.68*windup+.53*reach
+    az-=.9*windup+.12*reach;ex-=.81*windup+.26*reach
+    heldDisc.rotation.set(.38,.18,-.72+swingOut*1.2)
+   }
+   if(key==='reflect'&&!right||key==='twin'){
     ax-=1.19*lock;az+=s*.382*lock
    }
    if(key==='rapid'||key==='salvo'||key==='pair'||firing){az+=s*.26*lock;ex-=lock*.36}
@@ -1130,6 +1151,14 @@ function cinderRobot(){
    if(guard){ax=-1.13+.31*s*sin(time*16);ay=-s*.53;az=-s*.22;ex=-.51}
    arm.rotation.set(ax+stun*.23,ay,az,'YZX')
    elbow.rotation.x=ex
+   if(right&&throwing){
+    throwSerial=cast.serial
+    throwArm.copy(arm.quaternion);throwElbow.copy(elbow.quaternion)
+   }else if(right&&blend){
+    // Finish the blend before the existing blade trail and contact sampling.
+    arm.quaternion.slerp(throwArm,blend)
+    elbow.quaternion.slerp(throwElbow,blend)
+   }
    hand.rotation.set(0,0,0)
    edge.visible=sword?(!rig.rifle.visible||!right)&&(!sweep||right):
      !!kind&&(right||spin)||key==='lance'&&right&&!cast.fired
@@ -2326,7 +2355,7 @@ function volleyIntercept(t,origin,target,speed){
  return aim
 }
 // Thin swept fins with bright leading edges. Visual only, no change to swept sphere tests.
-function discMesh(origin,twin){
+function discMesh(origin,twin,parent=S){
  const pos=[],colors=[]
  const fin=new T.Color(twin?0xff6033:0xffac34),tip=new T.Color(0xfff7e1)
  for(const s of [-1,1]){
@@ -2340,7 +2369,7 @@ function discMesh(origin,twin){
  const g=new T.BufferGeometry()
  g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
  g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
- const o=mesh(S,g,new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true}),...origin.toArray())
+ const o=mesh(parent,g,new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true}),...origin.toArray())
  return o
 }
 function fireBolt(b,t,origin,m,target,tracking,scale=1,slant=0){
