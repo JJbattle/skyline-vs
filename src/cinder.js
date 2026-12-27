@@ -317,7 +317,7 @@ function cinderRobot(){
   const crouch=(sweep?atk*(.26+.47*(1-swing)):prep*.52)+.23*atk+.18*aim+.13*guard
   const run=h.run,lock=cast?smooth(cast.age,0,cast.move.wind)*(1-smooth(cast.age,cast.duration-.17,cast.duration)):0
   const {Pelvis:hip,Torso:torso,Helmet:head}=rig
-  hip.position.set(-.092*h.roll,hip.userData.rest.y+(menu?.042*pulse:.016*pulse)-.24*run+.11*h.roll*h.roll
+  hip.position.set(-.092*h.roll,hip.userData.rest.y+(menu?.042*pulse:.016*pulse)-.32*run+.085*h.roll*h.roll
    -.29*h.sink-.18*h.drive-2.74*fall-crouch-.17*join,.15*atk-.074*h.kick)
   hip.rotation.set(-1.44*fall-.24*stun+.31*h.pitch+.09*atk,.11*stride+.21*turn,-.34*h.bank+stun*.12)
   torso.position.y=torso.userData.rest.y+split*1.45+join*2.15

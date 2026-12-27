@@ -70,6 +70,37 @@
     }
     check(lifted>1.14,'抬脚')
    }
+   // Compare each planted ankle with the floor while moving the whole rig.
+   const feet=[ankle,part('Foot_L')],origin=P.p.clone()
+   for(const hz of [30,60]){
+    const dt=1/hz
+    for(const [x,z] of [[1,0],[0,1],[0,-1],[-.5,0],[0,.5],[.707,.707],[-.707,-.707],[.1,0]]){
+     const prev=[null,null]
+     P.groundSpeed.set(x,0,z).multiplyScalar(P.spec.move)
+     P.p.copy(origin);P.gait=null
+     let slip=0,travel=0
+     for(let j=0;j<3*hz;j++){
+      P.p.addScaledVector(P.groundSpeed,dt)
+      P.pose({dt,time:j*dt})
+      if(j<hz/2)continue
+      const pos=feet.map(f=>f.getWorldPosition(new V()))
+      check(pos[1].x-pos[0].x>.84,'两脚交叠')
+      pos.forEach((p,k)=>{
+       const plant=(P.gait.phase+(k===0?.5:0))%1<P.gait.contact
+       if(plant){
+        check(p.y>.66&&p.y<.76,'支撑脚高度 '+p.y)
+        if(prev[k]){
+         slip+=Math.hypot(p.x-prev[k].x,p.z-prev[k].z)
+         travel+=dt*P.groundSpeed.length()
+        }
+       }
+       prev[k]=plant?p:null
+      })
+     }
+     check(travel>0&&slip/travel<.04,'支撑脚滑动 '+[id,hz,x,z,slip/travel])
+    }
+   }
+   P.p.copy(origin);P.gait=null
    P.groundSpeed.setScalar(0)
    const move=P.spec.moves.br
    P.cast={key:'br',move,age:move.wind,duration:move.wind+move.recovery}

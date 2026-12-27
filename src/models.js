@@ -55,7 +55,7 @@ function robot(id){
   r.Rifle_R.visible=!kind&&!guard
   muzzle.visible=r.Rifle_R.visible&&fire>.46
   const turn=phase<.52?phase/.52*.95:.95+(phase-.52)/.48*.05
-  body.position.set(-.075*h.roll,body.userData.rest.y-.22*run+.083*h.roll*h.roll-.28*h.sink
+  body.position.set(-.075*h.roll,body.userData.rest.y-.31*run+.069*h.roll*h.roll-.28*h.sink
    -.22*atk-.13*guard-2.74*fall+(menu?.066*flap:.015*flap),.19*atk-.09*h.kick)
   body.rotation.set(-1.41*fall-.25*stun+.37*h.pitch+.13*atk,.11*stride,-.38*h.bank+stun*.14)
   torso.rotation.set(-.09*stun+.63*h.pitch+.19*h.sink-.12*h.kick+(finish?.56*arc:rise?-.45*arc:dive?.68:thrust?.32:0)*atk,

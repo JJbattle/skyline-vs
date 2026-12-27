@@ -20,10 +20,16 @@ function travelPose(b,time,dt,menu,move,strafe,air,boost,attack){
  h.air=air
  h.land=Math.max(0,h.land-elapsed*4.25)
  h.sink=Math.sin(h.land*Math.PI)
- // Integrate distance, not wall time. Stopping, hit stop and slow movement preserve foot timing.
- if(!air&&!boost)h.phase=(h.phase+elapsed*rate*(b.spec?.move||12)/5.45)%1
  mix('x',x);mix('z',z)
  mix('run',air||boost?0:rate)
+ // A planted foot travels one contact interval against the moving chassis.
+ // Share slower travel between shorter steps and lower cadence. Lateral
+ // steps use a shorter contact patch to keep the wide boots apart.
+ const lateral=Math.min(1,Math.abs(h.x)/Math.max(.001,h.run))
+ const cycle=(5.4-.6*lateral)*Math.sqrt(Math.max(.04,h.run))
+ h.contact=.38-.16*lateral+.12*(1-h.run)
+ h.span=.5*h.contact*cycle/Math.max(.04,h.run,Math.hypot(h.x,h.z))
+ if(!air&&!boost)h.phase=(h.phase+elapsed*rate*(b.spec?.move||12)/cycle)%1
  mix('fly',air?1:0)
  mix('drive',boost?1:0)
  h.beat=Math.cos(2*Math.PI*h.phase)*h.run
@@ -40,19 +46,19 @@ const legWork={axis:new V(),pole:new V(),thigh:new V(),shin:new V(),rest:new V()
  inv:new T.Quaternion(),q:new T.Quaternion()}
 function placeLeg(pelvis,hip,knee,foot,s,h,weight,stance,fall){
  const {axis,pole,thigh,shin,rest,inv,q}=legWork
- const t=(h.phase+(s<0?.5:0))%1,plant=t<.42
- const u=plant?t/.42:(t-.42)/.58
+ const t=(h.phase+(s<0?.5:0))%1,plant=t<h.contact
+ const u=plant?t/h.contact:(t-h.contact)/(1-h.contact)
  const slide=plant?1-2*u:2*u*u*(3-2*u)-1
  const lift=plant?0:Math.sin(Math.PI*u)**2
- const stride=slide*(1-weight)*(1-h.fly)*(1-h.drive)
+ const stride=slide*h.span*(1-h.fly)*(1-h.drive)
  const trail=h.drive*(s>0?1.28:.4)+h.fly*(s>0?.78:-.58)
- const x=s*(1.01+.13*weight+.07*h.run)+.81*h.x*stride-h.x*trail
- const y=.682+lift*h.run*.69*(1-weight)+(s<0?.72:.22)*h.fly+h.drive*(s<0?.38:.12)
- const z=h.z*(1.14*stride-trail)+s*(.13+.09*h.run)-s*stance+.14*h.fly
+ const x=s*(1.01+.13*weight+.07*h.run)+h.x*(stride-trail)
+ const y=.682+lift*h.run*.69+(s<0?.72:.22)*h.fly+h.drive*(s<0?.38:.12)
+ const z=h.z*(stride-trail)+s*(.13+.09*h.run)-s*stance+.14*h.fly
  inv.copy(pelvis.quaternion).invert()
  axis.set(x,y,z).sub(pelvis.position).applyQuaternion(inv).sub(hip.position)
  const a=knee.position.length(),b=foot.position.length()
- const d=T.MathUtils.clamp(axis.length(),b-a+.001,a+b-.001)
+ const d=T.MathUtils.clamp(axis.length(),Math.abs(b-a)+.001,a+b-.001)
  axis.normalize()
  const along=(a*a-b*b+d*d)/(2*d)
  pole.set(s*.32,0,1).applyQuaternion(inv)
