@@ -1,44 +1,47 @@
-// One vertex-coloured mesh per rigid part. Bake studio shading once, as for Orbit.
-// All three forms are constructed at startup. A switch only reparents existing nodes.
+// Shared rigid parts retain their geometry when detached or reset.
+function makeRig(mode,parent){
+ const material=new T.MeshBasicMaterial({vertexColors:true})
+ const colors=cinderPalette.map(hex=>new T.Color(parseInt(hex,16)))
+ const va=new V(),vb=new V()
+ const rig={},parts=cinderParts(mode),nodes=[]
+ for(const part of parts){
+  const {name,p,t}=part,ref=parts[part.parent]
+  const node=group(ref?nodes[part.parent]:parent)
+  node.position.fromArray(p)
+  if(ref)node.position.sub(va.fromArray(ref.p))
+  node.name=name;rig[name]=node;nodes.push(node)
+  if(!t.length)continue
+  const v=new Float32Array(t.length*9),c=new Uint8Array(v.length)
+  let i=0
+  for(const [index,a,b,d] of t){
+   va.fromArray(b).sub(vb.fromArray(a))
+   vb.set(d[0]-a[0],d[1]-a[1],d[2]-a[2])
+   const n=va.cross(vb).normalize(),col=colors[index]
+   const key=Math.max(0,-.48*n.x+.73*n.y+.48*n.z)
+   const edge=Math.max(0,.85*n.x+.32*n.y-.43*n.z)
+   const bright=index>=5&&index<=16&&index!==14||index===28||index===29
+   const shade=bright?.91+.24*key:.51+.21*n.y+.49*key+.28*edge
+   for(const point of [a,b,d]){
+    v.set(point,i)
+    c[i++]=Math.min(255,Math.round(255*col.r*shade))
+    c[i++]=Math.min(255,Math.round(255*col.g*shade))
+    c[i++]=Math.min(255,Math.round(255*col.b*shade))
+   }
+  }
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.BufferAttribute(v,3))
+  geo.setAttribute('color',new T.BufferAttribute(c,3,true))
+  mesh(node,geo,material,0,0,0)
+ }
+ rig.root=nodes[0]
+ return rig
+}
+
+// Cinder uses one set of authored attachment points for all three rigs.
 function cinderRobot(){
  const base=group(S),body=group(base),shadow=ring(S,0,.07,0,1.89,1.89,0x101629)
  shadow.material.transparent=true;shadow.material.opacity=.29
- const material=new T.MeshBasicMaterial({vertexColors:true})
- const colors=cinderPalette.map(hex=>new T.Color(parseInt(hex,16)))
- const va=new V(),vb=new V(),PI=Math.PI,sin=Math.sin,smooth=T.MathUtils.smoothstep
- function makeRig(mode,parent){
-  const rig={},parts=cinderParts(mode),nodes=[]
-  for(const part of parts){
-   const {name,p,t}=part,ref=parts[part.parent]
-   const node=group(ref?nodes[part.parent]:parent)
-   node.position.fromArray(p)
-   if(ref)node.position.sub(va.fromArray(ref.p))
-   node.name=name;rig[name]=node;nodes.push(node)
-   if(!t.length)continue
-   const v=new Float32Array(t.length*9),c=new Uint8Array(v.length)
-   let i=0
-   for(const [index,a,b,d] of t){
-    va.fromArray(b).sub(vb.fromArray(a))
-    vb.set(d[0]-a[0],d[1]-a[1],d[2]-a[2])
-    const n=va.cross(vb).normalize(),col=colors[index]
-    const key=Math.max(0,-.48*n.x+.73*n.y+.48*n.z)
-    const edge=Math.max(0,.85*n.x+.32*n.y-.43*n.z)
-    const shade=index>=5&&index<=16&&index!==14?.87+.25*key:.59+.22*n.y+.35*key+.23*edge
-    for(const point of [a,b,d]){
-     v.set(point,i)
-     c[i++]=Math.min(255,Math.round(255*col.r*shade))
-     c[i++]=Math.min(255,Math.round(255*col.g*shade))
-     c[i++]=Math.min(255,Math.round(255*col.b*shade))
-    }
-   }
-   const geo=new T.BufferGeometry()
-   geo.setAttribute('position',new T.BufferAttribute(v,3))
-   geo.setAttribute('color',new T.BufferAttribute(c,3,true))
-   mesh(node,geo,material,0,0,0)
-  }
-  rig.root=nodes[0]
-  return rig
- }
+ const PI=Math.PI,sin=Math.sin,smooth=T.MathUtils.smoothstep
  const forms3d={force:makeRig(0,body),sword:makeRig(1,body),blast:makeRig(2,body)}
  const b={id:0,base,p:base.position,body,shadow,pose,bindRack,selectVisual,resetVisual}
  const jet=b.jet=group(base,0,3.2,0),craft=makeRig(3,jet).root
@@ -88,13 +91,13 @@ function cinderRobot(){
   r.list=sides.map((lr,j)=>{
    const s=j?1:-1,edge=weapon(r,lr,s,form)
    const nozzle=r['Thruster_'+lr],gun=r['WaveCannon_'+lr]
-   const jet=nozzle?exhaust(nozzle,.024*s,-.03,-.75,j?cyan:red):null
+   const jet=nozzle?exhaust(nozzle,.032*s,-.173,-.62,j?cyan:red):null
    const cannon=gun?group(gun,0,0,0):null
    if(cannon){
     cannon.rotation.set(.124,0,-s*.196)
     light(cannon,0,3.13,0,.287,.521,.29,cyan)
    }
-   const emitter=light(r.Torso,s*.365,.594,.615,.103,.05,.047,
+   const emitter=light(r.Torso,s*.493,1.152,.613,.103,.05,.047,
     form==='sword'||form==='force'&&s<0?0xff8066:cyan)
    const port=r['Missiles_'+lr]
    const salvo=port?light(port,0,0,.656,.167,.167,.279,cyan):null
@@ -109,9 +112,16 @@ function cinderRobot(){
    r.Rifle_R.add(forms3d.force.Rifle_R.children[0].clone())
    r.Wrist_R.add(r.Rifle_R)
   }
+  if(form==='sword'){
+   // Two edges interlock during the charged sweep. Keep the left hand's original for guard.
+   r.fused=r.FlameBlade_L.clone()
+   r.fused.name='TwinBlade'
+   r.list[0].edge.add(r.fused)
+   r.fused.visible=false
+  }
   r.rifle=r.Rifle_R
   if(r.rifle){
-   r.muzzle=group(r.rifle,-.41,-.876,.859)
+   r.muzzle=group(r.rifle,-.73,-1.029,1.393)
    light(r.muzzle,0,0,.102,.114,.127,.431,0xffff9d)
   }
   r.packThrust=[-1,1].map(s=>exhaust(r.Backpack,.285*s,-.216,-.431,form==='sword'?red:cyan))
@@ -124,8 +134,9 @@ function cinderRobot(){
   rack.o.add(r.Backpack);r.Backpack.position.set(0,0,0)
   r.rack=rack
   if(rack.form==='sword')for(const a of r.list){
-   a.stowed=a.edge.clone();r.Backpack.add(a.stowed)
-   a.stowed.position.set(a.s*.46,.564,-.423)
+   a.stowed=a.edge.clone(false);r.Backpack.add(a.stowed)
+   a.stowed.add((a.s<0?r.FlameBlade_R:r.FlameBlade_L).clone())
+   a.stowed.position.set(a.s*.41,.468,-.681)
    a.stowed.rotation.set(PI/2,0,a.s*.281,'ZXY')
   }
  }
@@ -161,9 +172,9 @@ function cinderRobot(){
    if(a.gun){
     // Pivot the asymmetric barrel about its trunnion and keep the muzzle clear of the ear.
     const level=mounted?aim:parked?0:1
-    a.gun.position.y=.123+.52*level
+    a.gun.position.y=.111+.64*level
     a.gun.rotation.set(1.447*level,0,.196*a.s*level,'XZY')
-    a.gun.position.z=-.33-(mounted?.155*recoil*level:0)
+    a.gun.position.z=-.389-(mounted?.155*recoil*level:0)
     a.cannon.visible=mounted&&level>.6&&recoil>.48
     a.missiles.rotation.x=parked?-.13:0
    }
@@ -236,14 +247,14 @@ function cinderRobot(){
   const crouch=sweep?atk*(.3+.36*(1-swing)):prep*.38
   const run=Math.abs(stride),lock=cast?Math.min(1,cast.age*14,(cast.duration-cast.age)*11):0
   const {Pelvis:hip,Torso:torso,Helmet:head}=rig
-  hip.position.y=2.42+(menu?.042*pulse:0)+.084*run+.072*atk-1.36*fall-crouch-.17*join
+  hip.position.y=2.71+(menu?.042*pulse:0)+.084*run+.072*atk-1.36*fall-crouch-.17*join
   hip.rotation.set(-1.44*fall-.24*stun+(boost?.43:0)+.109*move+.091*atk,0,-strafe*(boost?.32:.108)+stun*.12)
   torso.position.y=.3+split*1.45+join*2.15
   torso.rotation.set(-.08*stun+.064*run+.51*crouch+(overhead?.39*arc:rise?-.24*arc:thrust?.32:0)*atk,
    turn+.086*stride+(menu?.114:0)-prep*.54,(cut?.14:rise?.215:0)*atk)
   head.rotation.set(-hip.rotation.x*.31-.56*torso.rotation.x+(menu?.096:.017*pulse),spin?0:-torso.rotation.y*.61,-torso.rotation.z*.41)
   rig.Core_Nose.position.z=.45+join*1.5+.099*detach
-  if(blast)rig.Optic_L.rotation.x=.68*(1-aim)
+  if(blast)rig.Optic_L.rotation.x=-.455*(1-aim)
   if(rig.rifle){
    rig.rifle.visible=!kind&&!guard&&(!sword||key==='burst')
    rig.muzzle.visible=rig.rifle.visible&&fire>.64
@@ -261,11 +272,11 @@ function cinderRobot(){
    }
    const lift=air||boost?(right?.86:.22):Math.max(0,-stride*s)*.46
    a.hip.rotation.set(.02+(boost?.41:0)+stride*.51*s-lift+(right?-.55:.23)*atk+.31*fall+.14*stun-(right?1.1:.53)*crouch,
-    s*.055,s*(.036+.048*run+.108*atk+.11*crouch))
+    s*.055,s*(.071+.048*run+.108*atk+.11*crouch))
    a.knee.rotation.x=lift*.69+Math.max(0,s*stride)*.32+.29*atk+.054+(right?1.36:.85)*crouch
    a.foot.rotation.x=(air||boost?.29:0)-.12*run-.31*crouch
-   let ax=.172*s*stride+(boost?.47:0)+.036*pulse,ay=0,az=s*(.081+.021*pulse+stun*.4),ex=-.16
-   if(menu){ax+=right?.38:.24;ex-=right?.55:.19;az+=s*.143}
+   let ax=.172*s*stride+(boost?.47:0)+.036*pulse,ay=0,az=s*(.072+.021*pulse+stun*.4),ex=-.16
+   if(menu){ax+=right?.27:.18;ex-=right?.41:.14;az+=s*.055}
    if(right&&rig.rifle?.visible){
     ax-=.66*lock;ex-=.26*lock;ay+=.39*lock
     rig.rifle.rotation.z=.58*lock
@@ -288,9 +299,14 @@ function cinderRobot(){
    hand.rotation.set(0,0,0)
    edge.visible=sword?(!rig.rifle.visible||!right)&&(!sweep||right):
      !!kind&&(right||spin)||key==='lance'&&right&&!cast.fired
+   if(sword&&right){
+    rig.fused.visible=sweep
+    rig.FlameBlade_R.position.x=sweep?-.143:0
+    rig.fused.position.x=.143
+   }
    if(!edge.visible)continue
    const size=sweep&&right?1+atk*(rules.comboShot.reach-4)/2.36:blast?1.44:1+.48*atk+.44*prep
-   edge.scale.set(sweep?1.34:1,1,size)
+   edge.scale.set(sweep?1.27:1,sweep?1.19:1,size)
    if(guard){
     aimEdge(a,-s*(.92+.47*sin(time*18)),.83*s*Math.cos(time*18),s*.37)
    }else if(kind){
@@ -307,3 +323,4 @@ function cinderRobot(){
  selectVisual('force')
  return b
 }
+

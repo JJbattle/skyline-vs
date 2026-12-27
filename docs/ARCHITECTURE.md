@@ -1,6 +1,6 @@
 # 运行架构与数据契约
 
-以下为 v0.3.2 静态实现。源码位于 [src](../src/)，构建入口为 [release.py](../release.py)。当前没有模块加载器，脚本共享同一作用域。跨文件函数可在初始化后调用，顶层初始化必须确保依赖已就绪。
+以下含 v0.3.5 ART 01 的双机美术分支实现。源码位于 [src](../src/)，构建入口为 [release.py](../release.py)。当前没有模块加载器，脚本共享同一作用域。跨文件函数可在初始化后调用，顶层初始化必须确保依赖已就绪。
 
 ## 构建与模块顺序
 
@@ -9,16 +9,20 @@ sky.html 提供页面、样式和两个替换点。先内嵌 license 和 three.j
 | 顺序 | 模块和职责 |
 | --- | --- |
 | 1–2 | engine.js 建立 Three.js 场景与基础图元，campus.js 生成校园环境 |
-| 3–5 | cinder-geometry.js 提供赤焰刚体几何，cinder.js 构造赤焰与动作，models.js 分发机体并保留星环 |
+| 3–5 | cinder-geometry.js 提供两机刚体几何，cinder.js 构建共用关节层级及赤焰动作，models.js 分发机体并处理星环姿态 |
 | 6–7 | arsenal.js 定义规则和形态，skyline-ui.js 创建双方对象，管理选机、训练设置、方向锁、音效、HUD 与弹窗 |
 | 8–10 | equipment.js 管装备实体及浮游单元，combat-state.js 处理指令与受击状态，battle.js 驱动 AI、动作、碰撞、伤害及胜负 |
 | 11–12 | input.js 绑定触控与键盘，render.js 启动菜单和帧循环，负责镜头与绘制 |
 
 assets/concepts 为两张概念图，构建脚本没有读取它们。发布包内网页取自根目录 index.html。操作指南从 README 中首次出现的“手机建议横屏”起，截到“## 构建”前，按脚本去除部分 Markdown 标记。保留两处边界和次序，变更后检查离线文本。
 
-### 赤焰模型管线
+### 双机模型管线
 
-[几何源](../src/cinder-geometry.js) 沿用三维样机的分件和局部支点，Y 向上、Z 向前。修改外甲、内层晶体与装备形状从这里开始。调整动作在[姿态模块](../src/cinder.js)进行。构建直接拼接几何源码，不依赖外部 GLB、贴图、加载器或网络。初始化按刚体合并顶点、预计算明暗，三形态常驻，换装切换可见性。空战新增外甲色使用普通表面明暗。晶体和光学件沿用高亮分组，新增色板项默认按外甲处理。
+[几何源](../src/cinder-geometry.js) 采用 Y 向上、Z 向前。模式 0–3 依次生成赤焰空战、剑战、炮战和核心战机，4 生成星环。[makeRig](../src/cinder.js) 按刚体合并顶点，预计算顶点明暗，保留分件名称与局部支点。赤焰三套装备常驻，切换可见性。构建直接拼入源码，无需外部贴图、GLB 或联网。
+
+[星环姿态](../src/models.js) 将左右各四枚 Feather 按侧别、序号映射到 pods。翼片的局部 +Y 沿长轴，离架复用原有浮游单元克隆与归位逻辑。改翼片顺序时须同步检查飞行朝向、在位状态、收展及复位。
+
+[导出工具](../tools/export-models.cjs) 供离线看模使用。先执行 `python3 release.py`，准备 Node.js、Playwright 和 Chromium，可用 CHROME_PATH 指向本机 Chrome。执行 `node tools/export-models.cjs glb`，输出目录须为空或尚未建立。把六份 GLB 直接打入 [skyline-art01.zip](../assets/models/skyline-art01.zip)，与试玩包分开。导出保留可见刚体层级、姿态和顶点色，查看器需支持 KHR_materials_unlit。无骨骼蒙皮和动画片段，动作以游戏为准。
 
 [装备模块](../src/equipment.js) 仍管理 rack.o 的位置、路径及状态。每套背包只创建一次，在 PackSocket 与场景之间切换父节点。收纳剑共享手持剑的几何和材质。停放高度、炮管俯仰等视觉偏移仅写子节点。核心战机挂在 base，飞行时隐藏人形，错身射击仅抬升躯干。机鼻与背包在合体后的短行程内复位，计时不阻塞操作。
 

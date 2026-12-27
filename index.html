@@ -439,9 +439,9 @@ const campusBounds=[
 ]
 
 ;
-// CR-17 sample geometry. Positions are local to rigid pivots; +Y up, +Z forward.
-// Indices 5–16 except 14 are bright crystals and optics. Air outer armour starts at 17.
-const cinderPalette=['eef1ff','b5c0d7','242943','101426','626d8c','bd0324','0744c6','ff1746','0084ff','ff9f9d','6adcff','20f6ff','073c5b','f3feff','9aabc7','630b2d','102768','1954bf','103177','e32032','94152e','ffbe29','1b2842','353f56']
+const orbitSpan=[3.64,4.228,3.982,3.617]
+// Art rig geometry, Y up and Z forward. Slots 5–16 (except 14) and 28–29 use optical shading.
+const cinderPalette=['eef1ff','b5c0d7','242943','101426','626d8c','bd0324','0744c6','ff1746','0084ff','ff9f9d','6adcff','20f6ff','073c5b','f3feff','9aabc7','630b2d','102768','1456c3','103177','ed1c31','94152e','ffbe29','1b2842','353f56','ffe593','17182b','fff6f0','b36a14','ffdc85','ff71cb']
 function cinderParts(mode){
 const V=(a,b)=>a.map((v,i)=>v-b[i]),add=(a,b)=>a.map((v,i)=>v+b[i]),mul=(a,k)=>a.map(v=>v*k),cross=([a,b,c],[d,e,f])=>[b*f-c*e,c*d-a*f,a*e-b*d],mix=(a,b,t)=>add(mul(a,1-t),mul(b,t))
 const {PI,sin,cos,abs,max,min}=Math,zero=[0,0,0]
@@ -450,7 +450,8 @@ function rot([x,y,z],[a=0,b=0,c=0]){
  return [k*cos(c)-u*sin(c),k*sin(c)+u*cos(c),v*cos(b)-x*sin(b)]
 }
 
- let air=mode===0,sword=mode===1,blast=mode===2,parts=[],g,side=1,tr=p=>p
+ const air=mode===0,sword=mode===1,blast=mode===2,parts=[]
+ let g,side=1,tr=p=>p
  const W=0,I=1,D=2,K=3,G=4,S=14,teal=11,light=sword?7:11,shade=sword?15:12
  const blueShell=17,indigo=18,scarlet=19,wine=20,amber=21,navy=22,steel=23
  function joint(name,parent,p=zero){
@@ -523,302 +524,396 @@ function rot([x,y,z],[a=0,b=0,c=0]){
   }
   return parts
  }
- const root=joint('CR17_'+['Air','Sword','Blast'][mode],null),body=joint('Pelvis',root,[0,2.42,0]),torso=joint('Torso',body,[0,2.72,0])
- pod(air?scarlet:D,0,2.77,0,1.02,.57,.76,.15)
- for(let y of [2.64,2.78,2.92])pod(air?wine:K,0,y,0,1.04,.049,.8,.1)
- loft(air?indigo:W,[[2.97,.49,.39],[3.23,.7,.49],[3.59,.825,.48],[3.73,.72,.4],[3.83,.37,.32]])
- cyl(D,0,3.93,0,.31,.43)
- cyl(air?blueShell:W,0,3.81,0,.46,.18)
- plate(K,[[-.22,3.88],[.22,3.88],[.14,3.68],[-.14,3.68]],.462,.13)
- plate(light,[[-.135,3.82],[.135,3.82],[.09,3.747],[-.09,3.747]],.477,.02)
- joint('Core_Nose',torso,[0,3.3,.45])
- const fold=x=>-.39*abs(x)
- plate(W,[[-.22,3.62],[.22,3.62],[.274,3.36],[.065,2.88],[0,2.81],[-.065,2.88],[-.274,3.36]],.717,.41,.13,fold)
- plate(K,[[-.172,3.38],[0,3.295],[.172,3.38],[.084,3.02],[0,2.952],[-.084,3.02]],.738,.06,.1,fold)
- plate(shade,[[-.145,3.34],[0,3.268],[.145,3.34],[.058,3.04],[0,3],[-.058,3.04]],.758,.04,.09,fold)
- strip(sword?7:8,[-.103,3.295,.738],[-.053,3.089,.752],.013)
- g=body;pod(D,0,2.39,0,.998,.349,.488)
- plate(W,[[-.23,2.61],[.23,2.61],[.245,2.39],[.12,2.16],[-.12,2.16],[-.245,2.39]],.517,.32,.24,fold)
- if(air)plate(blueShell,[[-.144,2.569],[.144,2.569],[.128,2.384],[0,2.294],[-.128,2.384]],.54,.064,.15,fold)
- if(air)plate(amber,[[-.112,2.546],[.112,2.546],[.087,2.404],[0,2.377],[-.087,2.404]],.551,.052,.15,fold)
- let head=joint('Helmet',torso,[0,4,0])
- loft(W,[[3.955,.245,.35,.08],[4.14,.609,.69,.03],[4.42,.826,.81],[4.88,.89,.84],[5.295,.895,.823],[5.6,.8,.737],[5.843,.6,.579],[5.977,.35,.36],[6.009,.14,.16]],20,.81)
- const face=(x,y)=>-.397*x*x
- plate(K,[[-.79,5.042],[.79,5.042],[.774,4.563],[0,4.396],[-.774,4.563]],.95,.33,.06,face)
- plate(W,[[-.727,4.657],[0,4.54],[.727,4.657],[.71,4.408],[.59,4.24],[.167,3.964],[-.167,3.964],[-.59,4.24],[-.71,4.408]],1.004,.35,.081,(x,y)=>-.263*abs(x)-.29*max(0,4.46-y))
- plate(W,[[-.828,5.128],[0,5.081],[.828,5.128],[.776,4.936],[0,4.833],[-.776,4.936]],1.036,.338,.1,(x,y)=>-.245*x*x)
- // faceted crown
- function capsurf(x,y){return .946-.4*x*x-.365*(y-5.04)-.515*(y-5.04)**2}
- plate(W,[[-.318,5.992],[.318,5.992],[.39,5.82],[.278,5.164],[.095,5.05],[-.095,5.05],[-.278,5.164],[-.39,5.82]],.07,.175,.09,capsurf)
- const band=[[-.34,5.45],[0,5.39],[.34,5.45],[.318,5.37],[0,5.306],[-.318,5.37]]
- plate(G,band,.124,.108,.1,capsurf)
- plate(light,[[-.067,5.381],[.067,5.381],[.067,5.335],[-.067,5.335]],.139,.05,.08,capsurf)
- if(air){
-  // Raised sensor bezel and lower face guard. Keep the visor uninterrupted.
-  plate(scarlet,[[-.14,5.746],[.14,5.746],[.201,5.488],[.125,5.225],[0,5.16],[-.125,5.225],[-.201,5.488]],.178,.20,.107,capsurf)
-
-  at([0,5.22,-.858],[0,PI,0],()=>{
-   plate(steel,[[-.226,.155],[.226,.155],[.189,-.065],[0,-.146],[-.189,-.065]],.043,.155,.134)
-   box(teal,0,.019,.053,.239,.064,.038)
-  })
-  plate(navy,[[-.122,5.583],[.122,5.583],[.101,5.373],[-.101,5.373]],.218,.099,.08,capsurf)
-  plate(teal,[[-.084,5.545],[.084,5.545],[.075,5.42],[-.075,5.42]],.231,.046,.1,capsurf)
-  plate(scarlet,[[-.158,4.166],[0,4.24],[.158,4.166],[.134,3.971],[0,3.931],[-.134,3.971]],1.045,.21,.116,(x,y)=>-.29*abs(x)-.29*(4.46-y))
+ // Rigid shells use the same pivots in all suits. mode 4 is Orbit.
+ const orbit=mode===4,red=scarlet,blue=blueShell,gold=amber,sun=24,black=25,pearl=26
+ const chest=orbit?black:blast?blue:red,trim=orbit?gold:blast?blue:red
+ const shell=orbit?pearl:W,under=orbit?black:D
+ const root=joint(orbit?'AX06_Orbit':'CR17_'+['Air','Sword','Blast'][mode],null)
+ const body=joint('Pelvis',root,[0,2.71,0]),torso=joint('Torso',body,[0,3.01,0])
+ // A strip of changing width follows a panel surface; it never needs an alpha texture.
+ function ribbon(c,pts,z,depth=()=>0){
+  let prev
+  for(let i=0;i<pts.length;i++){
+   const [x,y,w]=pts[i],a=pts[max(i-1,0)],b=pts[min(i+1,pts.length-1)]
+   const ang=Math.atan2(b[1]-a[1],b[0]-a[0])
+   const pair=[-1,1].map(s=>{
+    const u=x-s*w*sin(ang),v=y+s*w*cos(ang)
+    return [u,v,z+depth(u,v)]
+   })
+   if(prev)quad(c,prev[0],pair[0],pair[1],prev[1])
+   prev=pair
+  }
  }
- let pack=joint('Backpack',torso,[0,3.49,-.48])
- pod(D,0,3.49,-.65,.89,.74,.6)
- cyl(air?scarlet:W,0,3.493,-.982,.342,.3,'z',8)
- cyl(G,0,3.493,-1.147,.242,.067,'z',8)
- cyl(K,0,3.493,-1.193,.188,.055,'z',8)
- cyl(light,0,3.493,-1.23,.092,.054,'z',6)
+ function relief(c,points,z,t,curve){plate(c,points,z,t,.105,curve)}
+ function jewel(c,x,y,z,w,h){
+  plate(c,[[x-w,y],[x,y+h],[x+w,y],[x,y-h]],z,.062,.16)
+ }
+ // Swept keel seen both in front projection and in profile.
+ function crest(c,sections){
+  for(let i=1;i<sections.length;i++){
+   const ring=([y,front,back,w])=>[[0,y,front],[w,y,front-.1],[w*.65,y,back],[0,y,back-.055]]
+   const a=ring(sections[i-1]),b=ring(sections[i])
+   for(let j=0;j<3;j++)quad(j===1?c:c===red?wine:27,a[j],a[j+1],b[j+1],b[j])
+  }
+ }
+ // Tapered abdominal plates and the dark border beneath the pectorals.
+ loft(under,[[2.668,.398,.307],[3.22,.448,.345],[3.55,.508,.381],[3.8,.623,.389]],10,.61)
+ loft(chest,[[3.69,.455,.36],[3.87,.715,.463],[4.37,.844,.44],[4.572,.543,.331]],10,.65)
+ cyl(K,0,4.76,0,.223,.51)
+ cyl(orbit?wine:navy,0,4.663,0,.399,.254,'y',10)
+ const ridge=x=>-.45*abs(x)
+ relief(orbit?red:chest,[[-.392,4.473],[0,4.569],[.392,4.473],[.267,4.157],[0,3.939],[-.267,4.157]],.718,.36,ridge)
+ relief(orbit?wine:blast?indigo:wine,[[-.29,4.158],[0,4.011],[.29,4.158],[.18,3.913],[0,3.747],[-.18,3.913]],.688,.309,ridge)
+ relief(orbit?pearl:gold,[[-.174,4.55],[.174,4.55],[.099,4.439],[-.099,4.439]],.703,.21,ridge)
+ if(orbit)jewel(gold,0,3.95,.716,.078,.235)
+ else relief(blast?W:gold,[[-.193,4.492],[.193,4.492],[.122,4.406],[0,4.374],[-.122,4.406]],.747,.113,ridge)
+ joint('Core_Nose',torso,[0,3.59,.45])
+ relief(orbit?steel:I,[[-.201,3.84],[.201,3.84],[.173,3.391],[0,3.195],[-.173,3.391]],.523,.213,ridge)
+ relief(orbit?black:navy,[[-.146,3.732],[.146,3.732],[.089,3.45],[0,3.357],[-.089,3.45]],.547,.104,ridge)
+ if(!orbit)relief(12,[[-.108,3.68],[.108,3.68],[.07,3.509],[0,3.43],[-.07,3.509]],.558,.053,ridge)
+ g=body
+ pod(under,0,2.786,0,1.034,.67,.748)
+ relief(orbit?black:W,[[-.168,3.132],[.168,3.132],[.192,2.734],[0,2.39],[-.192,2.734]],.613,.293,ridge)
+ relief(orbit?red:sword?red:steel,[[-.168,3.123],[.168,3.123],[.108,2.968],[-.108,2.968]],.631,.104,ridge)
+ const head=joint('Helmet',torso,[0,4.799,0])
+ loft(orbit?black:shell,[[4.847,.235,.255],[4.977,.393,.439],[5.294,.504,.554],[5.784,.555,.545],[5.995,.486,.471],[6.172,.269,.32],[6.204,.097,.121]],12,.8)
+ const visor=(x,y)=>-.58*x*x+.086*(y-5.36)
+ relief(K,[[-.49,5.736],[.49,5.736],[.45,5.354],[0,5.184],[-.45,5.354]],.64,.416,visor)
+ const mask=(x,y)=>-.51*abs(x)-.39*max(0,5.253-y)
+ relief(shell,[[-.297,5.397],[0,5.31],[.297,5.397],[.234,5.063],[.085,4.886],[-.085,4.886],[-.234,5.063]],.719,.231,mask)
+ relief(orbit?gold:G,[[-.088,4.905],[0,5.041],[.088,4.905],[0,4.86]],.623,.128,ridge)
+ // Thin comb at the rear avoids a featureless back when the camera is low.
+ at([0,5.503,-.573],[0,PI,0],()=>{
+  plate(under,[[-.25,.232],[.25,.232],[.209,-.061],[0,-.235],[-.209,-.061]],.02,.14)
+  box(orbit?gold:teal,0,.069,.033,.197,.04,.036)
+ })
+ const pack=joint('Backpack',torso,[0,4.128,-.48])
+ pod(under,0,4.07,-.692,.954,1.09,.72,.18,10)
+ plate(black,[[-.25,4.674],[.25,4.674],[.253,3.83],[0,3.18],[-.253,3.83]],-.867,.345)
+ at([0,4.067,-1.231],[0,PI,0],()=>{
+  relief(orbit?gold:steel,[[-.172,.53],[.172,.53],[.193,.032],[0,-.691],[-.193,.032]],.026,.21,ridge)
+  jewel(orbit?teal:air?gold:blast?8:7,0,.024,.066,.087,.251)
+ })
  for(let s of [-1,1]){
   side=s
-  const R=sword||(air&&s<0),C=R?5:6,L=R?7:8,H=R?9:10,F=R?15:16,lr=s<0?'R':'L'
+  const R=sword||(air&&s<0),C=R?red:blue,L=R?7:8,F=R?wine:indigo,lr=s<0?'R':'L'
   const link=(name,parent,x,y,z)=>joint(name+'_'+lr,parent,[s*x,y,z])
   frame(([x,y,z])=>[s*x,y,z],()=>{
-  g=head
-  let eye=[[.114,4.663],[.178,4.773],[.625,4.842],[.513,4.708]]
-  plate(sword?7:11,eye,.982,.044,.07,face)
-  plate(sword?13:10,[[.16,4.692],[.2,4.748],[.57,4.809],[.489,4.732]],.986,.005,.1,face)
-  for(let [x,r,h,c] of [[.812,.461,.203,D],[.879,.47,.159,W],[.965,.412,.068,C],[1.007,.381,.079,W],[1.051,.278,.06,L],[1.083,.244,.069,W]])cyl(c,x,4.802,0,r,h,'x',16)
-  // wrap the rear helmet and run the temple feed into the clasp
-  line(C,[[.36,5.952,.22],[.41,5.962,-.21],[.51,5.786,-.548],[.527,5.577,-.674],[.56,5.245,-.768],[.56,4.86,-.772],[.51,4.48,-.739],[.407,4.17,-.604]],.041,.053)
-  line(C,[[.312,5.399,.879],[.573,5.426,.718],[.716,5.611,.44],[.68,5.683,.279]],.049,.055)
-  plate(air?steel:W,[[.619,4.503],[.805,4.637],[.79,4.262],[.53,4.13],[.51,4.213]],.793,.38,.16,(x,y)=>-.256*x)
-  if(air){
-   plate(amber,[[.672,4.454],[.738,4.51],[.717,4.321],[.637,4.271]],.836,.112,.16,(x,y)=>-.256*x)
-   at([1.1,4.81,0],[0,1.24,0],()=>{
-    plate(W,[[0,.118],[.66,.087],[.44,-.036],[0,-.083]],.035,.1)
-    plate(C,[[.014,.057],[.55,.069],[.014,-.043]],.042,.02)
+   g=head
+   crest(orbit?gold:red,orbit?
+    [[5.508,.823,.571,.056],[5.833,.688,.296,.122],[6.153,.414,-.131,.066],[6.277,-.29,-.318,.006]]:
+    [[5.528,.848,.53,.069],[5.873,.712,.297,.139],[6.311,.305,-.189,.112],[6.736,-.316,-.375,.006]])
+   if(orbit){
+    crest(pearl,[[5.872,.573,.134,.19],[6.243,.332,-.489,.215],[6.712,-.65,-.692,.013]])
+    relief(pearl,[[.19,5.861],[.354,6.139],[.34,6.311],[.258,6.187],[.091,5.976]],.547,.265,(x,y)=>-.414*x-.59*(y-6))
+    relief(pearl,[[.086,5.742],[.289,6.148],[.626,6.45],[.521,6.012],[.364,5.79]],.576,.334,(x,y)=>-.753*x-.57*(y-5.94))
+    relief(teal,[[.121,5.924],[.289,6.167],[.351,6.218],[.222,5.932]],.624,.157,(x,y)=>-.753*x-.57*(y-5.94))
+   }else{
+    relief(gold,[[0,5.709],[.082,5.806],[.07,5.906],[0,5.895]],.794,.14,(x,y)=>-.713*(y-5.776)-.231*x)
+   }
+   relief(teal,[[.041,5.43],[.126,5.529],[.437,5.616],[.342,5.478],[.161,5.418]],.668,.056,visor)
+   relief(13,[[.119,5.45],[.177,5.499],[.36,5.558],[.29,5.493]],.678,.026,visor)
+   // The brow runs forward over the eye, then turns into a swept side blade.
+   const brow=(x,y)=>-.326*x-.41*x*x-.17*(y-5.61)
+   relief(shell,[[0,5.42],[.018,5.661],[.391,5.862],[.831,6.078],[.614,5.729],[.311,5.587]],.799,.263,brow)
+   relief(orbit?gold:amber,[[.645,5.968],[.843,6.099],[.74,5.937]],.809,.142,brow)
+   relief(shell,[[.231,5.274],[.487,5.485],[.481,5.08],[.215,4.947]],.63,.39,x=>-.38*x)
+   if(orbit){
+    cyl(black,.509,5.354,-.05,.26,.194,'x',12)
+    cyl(gold,.613,5.354,-.05,.239,.064,'x',12)
+    cyl(D,.652,5.354,-.05,.177,.049,'x',12)
+    plate(pearl,[[.333,5.584],[.632,5.882],[.698,5.713],[.45,5.386]],.128,.473)
+   }else{
+    pod(W,.51,5.356,.005,.22,.535,.598,.154,8)
+    box(K,.626,5.356,.066,.065,.322,.245)
+    for(let k of [-1,0,1])box(G,.66,5.349+k*.082,.067,.032,.027,.18)
+   }
+   if(blast&&s>0){
+    link('Optic',head,.666,5.475,.037)
+    line(steel,[[.672,5.46,.04],[.659,5.46,.671],[.305,5.46,.85]],.078,.101)
+    for(const [z,r,c] of [[.814,.193,navy],[.92,.161,S],[.957,.138,black],[.981,.111,8],[1,.058,teal]])cyl(c,.297,5.482,z,r,.067,'z',12)
+   }
+   g=torso
+   const pc=x=>-.348*x*x
+   relief(chest,[[.19,4.313],[.408,4.53],[.899,4.423],[.741,3.949],[.331,3.867]],.624,.361,pc)
+   relief(orbit?pearl:chest,[[.259,4.36],[.643,4.632],[.886,4.536],[.784,4.349],[.33,4.249]],.678,.347,pc)
+   relief(K,[[.348,4.197],[.786,4.305],[.696,4.054],[.368,3.997]],.653,.158,pc)
+   relief(orbit?red:gold,[[.399,4.164],[.709,4.232],[.684,4.147],[.405,4.087]],.669,.059,pc)
+   relief(orbit?steel:shell,[[.163,3.717],[.438,3.829],[.509,3.646],[.41,3.249],[.218,3.171]],.464,.499,pc)
+   g=body
+   const skirt=orbit?pearl:sword?red:blue
+   relief(skirt,[[.183,3.135],[.585,3.046],[.827,2.506],[.324,2.627],[.213,2.426]],.54,.746,x=>-.276*x)
+   relief(orbit?black:shell,[[.208,3.147],[.472,3.121],[.693,2.891],[.418,2.962],[.212,2.725]],.557,.242,x=>-.276*x)
+   if(orbit)jewel(gold,.46,2.991,.467,.041,.08)
+   pod(orbit?black:skirt,.342,2.832,-.351,.572,.474,.349)
+   const hip=link('Hip',body,.365,2.663,0)
+   at([.453,2.145,0],[0,0,.151],()=>{
+    pod(K,0,0,0,.432,1.185,.457)
+    loft(orbit?black:W,[[-.417,.20,.199],[-.353,.235,.264],[.258,.281,.279],[.416,.207,.214]],8,.53)
+    relief(orbit?steel:I,[[.152,.305],[.266,.254],[.225,-.371],[.131,-.253]],.191,.382)
+    if(orbit)relief(pearl,[[.087,.289],[.234,.246],[.239,-.29],[.183,-.154]],.216,.219)
    })
-  }else if(sword){
-   let fin=[[.707,4.93],[.78,5.267],[1.067,5.404],[1.306,5.71],[1.216,5.299],[1.13,5.18],[1.176,5.117],[.877,5.057]]
-   let curve=x=>-(x-.78)*1.44
-   plate(W,fin,.723,.217,.081,curve)
-   plate(C,[[.766,5.002],[.822,5.226],[1.091,5.363],[1.251,5.583],[1.16,5.304],[1.012,5.19],[1.075,5.144],[.873,5.12]],.746,.05,.05,curve)
-   strip(L,[.845,5.152,.664],[1.105,5.325,.303],.038)
-  }else if(s>0){
-   link('Optic',head,1.105,4.784,0)
-   cyl(G,1.144,4.782,.04,.128,.142,'x')
-   line(I,[[1.162,4.79,0],[1.108,4.79,.83],[.908,4.79,1.133],[.429,4.79,1.161]],.109,.093)
-   cyl(D,.421,4.788,1.139,.306,.321,'z')
-   cyl(S,.421,4.788,1.285,.288,.098,'z',20)
-   cyl(K,.421,4.788,1.342,.253,.068,'z')
-   cyl(C,.421,4.788,1.39,.226,.05,'z',24)
-   cyl(F,.421,4.788,1.414,.195,.015,'z',24)
-   box(teal,.421,4.788,1.431,.015,.356,.015);box(teal,.421,4.788,1.431,.356,.015,.015)
-   cyl(teal,.421,4.788,1.44,.032,.021,'z')
-   cyl(G,.967,4.788,1.128,.089,.09,'z')
-  }
-  g=torso
-  let slope=(x,y)=>-.32*x*x+.09*(y-3.31)
-  plate(air?navy:C,[[.16,3.6],[.782,3.532],[.642,3.108],[.112,2.926]],.631,.261,.15,slope)
-  plate(air?amber:L,[[.196,3.271],[.673,3.382],[.593,3.183],[.148,2.984]],.647,.105,.191,slope)
-  plate(air?blueShell:W,[[.152,3.663],[.469,3.798],[.79,3.64],[.807,3.442],[.457,3.284],[.197,air?3.012:3.159],[.222,3.368]],.706,.264,.122,slope)
-  plate(air?indigo:W,[[.103,2.92],[.584,3.128],[.789,3.49],[.685,3.125],[.208,2.846]],.633,.176,.154,slope)
-  if(air){
-   plate(blueShell,[[0,3.638],[.215,3.643],[.288,3.379],[.17,3.322],[0,3.256]],.771,.184,.1,fold)
-   plate(amber,[[0,3.319],[.297,3.481],[.252,3.349],[0,3.186]],.809,.112,.08,fold)
-  }
-  g=body
-  plate(C,[[.188,2.588],[.557,2.676],[.702,2.37],[.255,2.291]],.524,.45,.125,(x)=>-.214*x)
-  plate(W,[[.219,2.591],[.571,2.675],[.729,2.419],[.287,2.309],[.233,2.395]],.542,.75,.22,(x)=>-.21*x)
-  pod(W,.387,2.443,-.259,.566,.378,.43)
-
-  let hip=link('Hip',body,.405,2.363,0)
-  at([.496,1.999,0],[0,0,.256],()=>{
-    pod(D,0,0,0,.523,.803,.52)
-    pod(C,0,-.035,0,.568,.651,.579)
-    pod(W,-.014,0,0,.59,.671,.609,.16)
-    // side glass under a continuous front shield
-    at([.251,0,-.078],[0,PI/2,0],()=>{
-     const b=air?.048:.16
-     plate(C,[[-b,.268],[b,.218],[b*.9,-.258],[-b,-.23],[-b*1.22,.001]],.054,.077,.129)
-     strip(L,[b*.32,.2,.05],[b*.34,-.208,.053],.023)
+   const knee=link('Knee',hip,.533,1.619,.01)
+   cyl(D,.533,1.61,.004,.26,.477,'x',10)
+   cyl(orbit?gold:steel,.533,1.61,.004,.154,.496,'x',10)
+   at([.602,1.013,0],[0,0,.119],()=>{
+    const calf=orbit?pearl:air?blue:C,skin=(x,y)=>-.25*abs(x)-.235*abs(y-.077)
+    loft(orbit?black:calf,[[-.657,.212,.237],[-.214,.258,.296],[.161,.36,.373],[.398,.291,.305],[.493,.178,.201]],10,.675)
+    for(const face of [0,PI]){
+     at([0,0,0],[0,face,0],()=>{
+      relief(orbit?black:calf,[[-.246,.444],[.252,.454],[.367,.141],[.232,-.534],[0,-.622],[-.244,-.454],[-.342,.145]],.484,.209,skin)
+      if(orbit){
+       relief(pearl,[[-.319,.151],[-.21,.445],[.271,.522],[.342,.19],[.225,-.337],[.092,-.091],[-.14,.186],[-.232,-.021]],.518,.211,skin)
+       relief(gold,[[.226,.269],[.309,.214],[.257,.033],[.187,.204]],.547,.093,skin)
+       ribbon(steel,[[-.118,.106,.024],[0,-.156,.057],[.042,-.484,.002]],.527,skin)
+      }else if(sword){
+       // Two tongues share a stem, tapering into the white slipstream.
+       ribbon(W,[[-.198,-.397,.001],[-.16,-.251,.033],[-.059,-.093,.068],[.108,.019,.084],[.213,.139,.057],[.238,.243,.025],[.18,.344,.001]],.507,skin)
+       ribbon(W,[[-.181,-.294,.002],[-.182,-.114,.042],[-.249,.064,.041],[-.22,.2,.002]],.508,skin)
+       ribbon(W,[[.041,-.496,.001],[.079,-.254,.032],[.218,-.111,.025],[.265,.006,.001]],.511,skin)
+      }else{
+       // Crest, inward curl and the smaller, receding wave.
+       ribbon(W,[[-.197,-.409,.001],[-.182,-.238,.039],[-.132,-.081,.067],[-.036,.051,.079],[.086,.14,.078],[.178,.128,.07],[.231,.067,.058],[.232,-.001,.043],[.192,-.059,.032],[.134,-.079,.023],[.087,-.043,.013],[.101,-.011,.001]],.511,skin)
+       ribbon(W,[[.157,-.381,.001],[.095,-.282,.021],[-.124,-.196,.052],[-.241,-.045,.04],[-.277,.152,.001]],.516,skin)
+       jewel(W,.229,-.124,.371,.026,.041)
+      }
+     })
+    }
+    if(!orbit){
+     at([.296,0,0],[0,PI/2,0],()=>{
+      ribbon(W,[[-.215,-.162,.001],[-.153,.051,.049],[.014,.187,.089],[.14,.133,.058],[.221,.019,.003]],.08,(_,y)=>-.21*abs(y-.1))
+     })
+    }
+    const rim=x=>-.454*abs(x)
+    relief(orbit?black:W,[[-.24,.646],[0,.805],[.211,.65],[.256,.352],[0,.158],[-.21,.352]],.479,.355,rim)
+    relief(orbit?steel:C,[[-.167,.678],[0,.858],[.177,.659],[.206,.34],[0,.216],[-.17,.388]],.523,.437,rim)
+    if(orbit)jewel(gold,0,.527,.535,.066,.173)
+    relief(orbit?black:shell,[[-.302,-.411],[0,-.29],[.287,-.411],[.25,-.687],[0,-.581],[-.257,-.69]],.413,.691,rim)
+    cyl(orbit?gold:S,.254,-.545,0,.143,.106,'x',10)
+    cyl(orbit?red:K,.308,-.545,0,.097,.055,'x',10)
+   })
+   link('Foot',knee,.69,.429,.008)
+   at([.681,0,.063],[0,.127,0],()=>{
+    pod(K,0,.081,.085,.747,.162,1.174,.22,8,.426)
+    loft(orbit?black:C,[[.114,.383,.604,.094],[.222,.363,.61,.088],[.437,.264,.418,.002]],8,.47)
+    relief(orbit?black:shell,[[-.282,.239],[0,.227],[.285,.239],[.216,.468],[0,.542],[-.214,.468]],.738,.549,(x,y)=>-.165*abs(x)-.922*(y-.205))
+    if(orbit)relief(red,[[.24,.292],[.362,.367],[.296,.154],[.217,.131]],.346,.241,x=>-.37*x)
+    if(orbit)ribbon(gold,[[0,.248,.033],[0,.481,.023]],.755,(_,y)=>-.922*(y-.205))
+   })
+   const arm=link('Shoulder',torso,1.006,4.283,0)
+   at([1.027,4.014,.008],[0,0,.09],()=>{
+    pod(D,0,0,0,.409,.901,.434)
+    pod(orbit?black:shell,0,-.164,0,.427,.468,.456,.15,8)
+    const cap=orbit?pearl:W
+    const shoulder=[[ -.307,.336],[.223,.581],[.485,.612],[.42,.168],[.237,.014],[-.207,.081]]
+    for(let a of [0,PI])at([0,0,0],[0,a,0],()=>{
+     const flip=a? -1:1
+     const panel=(c,p,z,t)=>plate(c,p.map(([x,y])=>[x*flip,y]),z,t,.117,x=>-.28*abs(x))
+     panel(under,[[-.328,.322],[.288,.516],[.422,.163],[.274,-.061],[-.217,.009]],.319,.411)
+     panel(orbit?black:chest,shoulder,.351,.348)
+     panel(cap,orbit?[[-.302,.344],[.657,.872],[.429,.375],[.209,.131],[-.236,.148]]:
+       [[-.288,.33],[.247,.604],[.359,.578],[.283,.206],[-.194,.105]],.408,.374)
+     if(orbit){
+      panel(red,[[.43,.698],[.653,.873],[.55,.676]],.403,.081)
+      cyl(gold,.111*flip,.376,.361,.151,.119,'z',10)
+      cyl(black,.111*flip,.376,.428,.11,.056,'z',10)
+     }else panel(air?red:W,[[.254,.565],[.493,.614],[.46,.469],[.319,.464]],.439,.219)
     })
-  })
-  let knee=link('Knee',hip,.588,1.602,0)
-  cyl(D,.588,1.603,.004,.318,.484,'x')
-  cyl(G,.588,1.608,0,.195,.503,'x')
-  cyl(K,.588,1.608,0,.128,.533,'x')
-  box(D,.588,1.589,.234,.39,.357,.24)
-  if(air){
-   plate(steel,[[.461,1.743],[.712,1.743],[.766,1.551],[.431,1.551]],.382,.113,.13)
-   plate(amber,[[.488,1.704],[.686,1.704],[.718,1.587],[.467,1.587]],.404,.06,.102)
-  }
-  at([.665,1.05,0],[0,0,.129],()=>{
-   pod(W,0,-.02,0,.761,.978,.862,.13)
-   loft(air?W:C,[[-.519,.337,.399],[-.413,.404,.482],[.136,.448,.48],[.409,.396,.412],[.488,.322,.323]])
-   let b=air?.335:.24
-   for(let sideSign of [1,-1])at([sideSign*.392,0,0],[0,sideSign*PI*.5,0],()=>{
-     let w=.041
-     if(!air){plate(W,[[-.31,.296],[-.243,.369],[-.18,.159],[-.144,-.161],[-.184,-.376],[-.257,-.291]],.039,.132,.14,(_,y)=>-.29*y*y);return}
-     plate(C,[[-w,.369],[w*.68,.32],[w*1.15,.097],[w*.55,-.417],[-w*.5,-.435],[-w*1.04,.12]],.077,.122,.08,(_,y)=>-.32*y*y)
    })
-   for(let k of [1,-1]){
-    at([0,0,0],[0,k==1?0:PI,0],()=>{
-     plate(W,[[-.249,.465],[.234,.47],[b+.018,.211],[b+.04,-.25],[.23,-.46],[-.225,-.46],[-.326,-.24],[-.339,.187]],.574,.211,.134,(x,y)=>-.358*abs(x)-.167*abs(y))
+   const elbow=link('Elbow',arm,1.091,3.507,0)
+   cyl(K,1.093,3.513,.019,.208,.383,'x',10)
+   at([1.166,3.048,.138],[-.235,0,.157],()=>{
+    pod(under,0,0,0,.439,.883,.432)
+    loft(orbit?black:W,[[-.291,.202,.213],[-.178,.238,.24],[.239,.28,.251],[.37,.215,.19]],8,.593)
+    const plane=x=>-.444*x
+    relief(orbit?pearl:air?R?red:blue:C,[[.008,.208],[.236,.415],[.322,.271],[.235,-.3],[.039,-.219]],.305,.416,plane)
+    if(orbit)relief(gold,[[.102,-.077],[.196,.216],[.263,.087],[.196,-.192]],.322,.094,plane)
+    else relief(W,[[.008,.164],[.201,.328],[.079,.088],[.091,-.206],[.002,-.177]],.321,.137,plane)
+   })
+   const hand=link('Wrist',elbow,1.228,2.636,.21)
+   pod(black,1.235,2.491,.251,.421,.418,.419,.184,8)
+   for(let i=0;i<3;i++)box(D,1.108+.121*i,2.425,.425,.105,.219,.132)
+   pod(steel,1.059,2.541,.392,.152,.179,.195)
+   if((air||orbit)&&s<0){
+    link('Rifle',hand,1.22,2.483,.46)
+    at([1.223,2.513,.484],[.751,0,.58],()=>{
+     box(K,0,.03,-.226,.132,.221,.45)
+     box(black,0,-.517,0,.32,1.477,.416)
+     box(steel,0,-1.397,0,.207,.668,.246)
+     box(K,0,-1.742,0,.257,.321,.278)
+     box(S,0,-1.875,0,.27,.066,.286)
+     box(black,0,-1.927,0,.201,.067,.206)
+     plate(W,[[-.171,.229],[.16,.148],[.189,-.681],[.091,-1.296],[-.143,-.965]],.227,.206)
+     plate(orbit?gold:blue,[[-.154,-.059],[.144,.118],[.117,-.368],[-.155,-.815]],.249,.087)
+     box(K,0,-.098,.251,.134,.449,.131)
+     box(teal,0,-.168,.322,.052,.247,.051)
+    })
+   }else if(air){
+    link('Shield',elbow,1.439,3.05,.24)
+    at([1.469,2.896,.325],[0,1.29,.123],()=>{
+     plate(W,[[-.39,.335],[0,.551],[.391,.335],[.276,-.246],[0,-.786],[-.279,-.246]],.18,.246,.119,ridge)
+     plate(blue,[[-.331,.26],[0,.487],[.333,.26],[.222,-.16],[0,-.612],[-.22,-.16]],.206,.139,.1,ridge)
+     jewel(gold,0,.125,.239,.115,.267)
     })
    }
-   pod(W,0,-.472,0,.777,.157,.844)
-  })
-  link('Foot',knee,.735,.459,.02)
-  at([.743,0,.078],[0,.136,0],()=>{
-   pod(K,0,.111,.103,1.01,.222,1.365,.19,8,.39)
-   pod(air?wine:C,0,.218,.103,.969,.099,1.336,.1,8,.397)
-   loft(air?scarlet:W,[[.247,.512,.688,.106],[.349,.502,.679,.1],[.391,.477,.654,.09]],8,.39)
-   pod(air?wine:C,0,.409,.082,.959,.092,1.298,.11,8,.36)
-   loft(air?scarlet:W,[[.428,.501,.684,.074],[.489,.476,.636,.052],[.652,.379,.433,-.011],[.685,.324,.38,-.022]],8,.38)
-   box(air?wine:C,0,.284,-.582,.61,.159,.033)
-  })
-  let arm=link('Shoulder',torso,.972,3.502,0)
-  at([1.02,3.379,0],[0,0,.3],()=>{
-   pod(D,0,-.048,0,.484,.792,.5)
-   pod(W,0,-.077,0,.495,.453,.532)
-   pod(air?steel:C,0,.209,0,.661,.261,.673)
-   pod(W,0,.33,0,.725,.235,.724,.28,8,.49)
-   plate(W,[[-.357,.312],[-.222,.468],[.195,.442],[.39,.34],[.398,.133],[.103,.212],[-.324,.24]],.36,.607,.128)
-   if(!air)plate(C,[[-.245,.224],[.338,.165],[.308,.036],[-.2,.061]],.354,.098,.123)
-  })
-  let elbow=link('Elbow',arm,1.146,3.014,.015)
-  cyl(D,1.14,3,.019,.223,.421,'x')
-  at([1.204,2.658,.163],[-.3,0,.158],()=>{
-   pod(W,0,0,0,.637,.676,.679,.16)
-   pod(C,0,-.301,0,.657,.091,.685)
-   pod(W,0,-.374,0,.678,.127,.711)
-   if(!air)at([.227,0,.143],[0,.79,0],()=>{
-     plate(W,[[-.242,.168],[.09,.378],[.229,.239],[.217,-.268],[-.226,-.202]],.134,.183)
-     plate(C,[[-.175,.085],[.079,.304],[.154,.147],[.14,-.155],[-.163,-.129]],.151,.052,.128)
-   })
-  })
-  let hand=link('Wrist',elbow,1.267,2.205,.291)
-  pod(D,1.267,2.102,.324,.451,.422,.451)
-  for(let j=0;j<3;j++)box(D,1.138+.127*j,2.052,.492,.117,.248,.219)
-  pod(W,1.462,2.115,.341,.147,.34,.393)
-  pod(G,1.077,2.136,.523,.154,.189,.156)
-  if(air&&s<0){
-   link('Rifle',hand,1.225,2.062,.54)
-   at([1.258,2.076,.553],[.751,0,.58],()=>{
-    box(K,0,0,-.165,.155,.162,.42);box(D,0,-.32,0,.344,1.098,.363);box(W,0,-.265,.079,.355,.786,.282)
-    box(K,0,-1,0,.229,.621,.242);box(G,0,-1.29,0,.281,.238,.284)
-    box(K,0,-1.418,0,.173,.033,.18)
-    box(teal,0,-.256,.228,.089,.438,.034)
-   })
-  }else if(air){
-   link('Shield',elbow,1.47,2.67,.299)
-   at([1.509,2.495,.469],[0,.88,.123],()=>{
-    plate(W,[[-.456,.331],[0,.639],[.464,.331],[.381,-.26],[0,-.798],[-.399,-.304]],.12,.214,.119,fold)
-    plate(scarlet,[[-.335,.254],[0,.498],[.335,.254],[.282,-.19],[0,-.464],[-.281,-.18]],.147,.099,.084,fold)
-    plate(amber,[[-.092,.187],[0,.302],[.092,.172],[0,-.231]],.18,.059,.113,fold)
-   })
-  }
-  if(sword){
-   link('FlameBlade',hand,1.27,2.08,.445)
-   at([1.256,2.072,.468],[-.075,0,.605],()=>{
-    cyl(K,0,.106,0,.083,.759)
-    cyl(G,0,.507,0,.127,.119)
-    plate(W,[[-.519,-.075],[-.347,-.302],[0,-.435],[.316,-.334],[.562,-.081],[.212,-.136],[0,-.047],[-.23,-.153]],.141,.283)
-    plate(W,[[0,-2.368],[-.228,-1.388],[-.166,-1.068],[-.298,-.84],[-.226,-.3],[.189,-.299],[.365,-.659],[.202,-.614],[.342,-1.194],[.197,-1.112],[.195,-1.484]],.076,.148)
-    for(let d of [0,PI])at(zero,[0,d,0],()=>{
-     plate(C,[[0,-2.216],[-.143,-1.251],[-.096,-1.001],[-.182,-.772],[-.093,-.332],[.117,-.339],[.16,-.991],[.091,-1.42]],.155,.103,.148,x=>-.365*abs(x))
-     line(L,[[0,-.418,.159],[.049,-1.081,.151],[0,-2,.141]],.028)
+   if(sword){
+    link('FlameBlade',hand,1.216,2.521,.389)
+    at([1.216,2.521,.389],[-.075,0,.605],()=>{
+     cyl(black,0,.03,0,.079,.887)
+     cyl(red,0,.43,0,.094,.151)
+     plate(D,[[-.395,-.091],[-.284,-.417],[0,-.532],[.291,-.419],[.383,-.119],[0,.012]],.164,.321)
+     for(const a of [0,PI])at(zero,[0,a,0],()=>{
+      plate(red,[[-.441,-.369],[-.38,-.134],[.347,-.122],[.465,-.384],[0,-.287]],.177,.174)
+      plate(W,[[0,-2.355],[-.229,-1.136],[-.18,-.395],[0,-.237],[.259,-.386],[.218,-.902]],.103,.114,.213,x=>-.286*abs(x))
+      plate(red,[[0,-2.29],[-.158,-1.239],[-.049,-.977],[-.133,-.918],[0,-.373],[.178,-.784],[.129,-1.124]],.127,.092,.119,x=>-.326*abs(x))
+      ribbon(28,[[0,-.56,.021],[.065,-.904,.042],[0,-1.102,.066],[.041,-1.32,.041],[0,-2.224,.001]],.136)
+      jewel(gold,0,-.239,.201,.09,.187)
+     })
     })
-   })
-   link('Boomerang',pack,.678,3.651,-.671)
-   const arc=[[.405,3.441],[.961,3.984],[1.331,4.016],[1.648,3.463],[1.216,3.832],[.997,3.806]]
-   plate(W,arc,-.584,.213,.074)
-   plate(C,[[.476,3.509],[.966,3.931],[1.29,3.962],[1.549,3.58],[1.221,3.879],[.983,3.849]],-.556,.243,.06)
-   box(G,.482,3.47,-.75,.398,.405,.45)
-  }
-  if(air){
-   let wing=link('Wing',pack,.365,3.567,-.732)
-   let p=[[.28,3.336],[.43,3.871],[2.92,4.757],[2.058,3.932],[1.37,3.637],[1.512,3.834],[.942,3.446]]
-   plate(navy,p,-.675,.275,.044)
-   for(let z of [-.666,-.961])plate(scarlet,[[.486,3.766],[2.71,4.638],[1.973,4.163],[1.237,3.889],[1.36,4.025],[.562,3.642]],z,.028,.05)
-   link('Thruster',wing,.712,3.476,-.893)
-   pod(navy,.736,3.419,-.894,.685,.689,.922,.152,8,.69)
-   cyl(D,.736,3.389,-1.408,.323,.29,'z',8)
-   cyl(scarlet,.736,3.389,-1.549,.251,.081,'z',8)
-   cyl(K,.736,3.389,-1.608,.179,.066,'z',8)
-   cyl(teal,.736,3.389,-1.644,.109,.025,'z',8)
-  }
-  if(blast){
-   link('WaveCannon',pack,.987,3.613,-.81)
-   cyl(G,.811,3.615,-.814,.303,1.222,'x')
-   cyl(W,1.067,3.619,-.81,.554,.586,'x')
-   cyl(C,1.067,3.619,-.81,.435,.628,'x')
-   at([1.036,3.615,-.817],[.124,0,-.196],()=>{
-    box(G,0,.306,0,.502,1.138,.591)
-    pod(W,0,1.544,0,.581,2.442,.635,.04,8,.354)
-    for(let r=0;r<4;r++)at(zero,[0,r*PI*.5,0],()=>{
-     let z=r%2?.299:.327
-     plate(C,[[-.163,.493],[-.179,1.214],[-.089,1.53],[-.136,2.537],[.145,2.537],[.158,1.569],[.065,1.304],[.151,.57]],z,.124,.073)
-     line(L,[[0,.573,z+.009],[-.065,1.32,z+.009],[.034,1.607,z+.009],[0,2.495,z+.009]],.047)
-    })
-    box(W,0,2.69,0,.612,.367,.696)
-    box(K,0,2.884,0,.444,.048,.495)
-    box(F,0,2.913,0,.251,.037,.284)
-   })
-   link('Missiles',pack,1.593,3.552,-.548)
-   pod(W,1.607,3.564,-.517,.721,.744,.853,.179,8,.35)
-   box(D,1.607,3.557,-.072,.619,.618,.14)
-   for(let u of [-1,1])for(let v of [-1,1]){
-    cyl(K,1.607+.145*u,3.557+.145*v,.014,.132,.098,'z',8)
-    cyl(C,1.607+.145*u,3.557+.145*v,.069,.089,.085,'z',8)
    }
-   box(C,1.61,3.391,-.942,.427,.089,.053)
-  }
+   if(orbit){
+    link('Saber',hand,1.231,2.452,.348)
+    at([1.231,2.452,.348],[],()=>{
+     cyl(black,0,.025,0,.082,.677,'z',8)
+     cyl(gold,0,.025,.288,.119,.1,'z',8)
+     at([0,.025,.32],[PI/2,0,0],()=>{
+      loft(29,[[0,.085,.085],[2.7,.06,.06],[3.32,.001,.001]],8,1)
+      strip(13,[0,.017,.079],[0,2.68,.056],.062,.025)
+     })
+    })
+   }
+   g=pack
+   pod(orbit?black:navy,.499,4.124,-.777,.407,1.375,.633,.119,8)
+   box(orbit?gold:air?gold:L,.494,4.099,-1.091,.119,.487,.061)
+   if(!orbit){
+    const wing=link(air?'Wing':sword?'Boomerang':'Fluke',pack,.542,4.21,-.795)
+    const wingColor=blast?blue:red
+    // Short upper rudder paired with the long downward foil.
+    const slope=(x,y)=>-.313*(x-.611)-.128*abs(y-4.28)
+    plate(navy,[[.484,4.179],[.783,4.845],[1.554,5.643],[1.327,4.64],[.914,4.018]],-.706,.357,.118,slope)
+    plate(wingColor,[[.704,4.538],[1.538,5.661],[1.39,4.921],[1.181,4.503]],-.668,.466,.109,slope)
+    plate(wingColor,[[.529,4.49],[1.022,4.381],[1.476,3.649],[1.901,1.929],[.924,3.256]],-.681,.31,.104,slope)
+    plate(sword?red:W,[[.714,4.176],[1.36,3.724],[1.887,1.896],[1.189,2.961]],-.648,.381,.1,slope)
+    if(sword){
+     plate(28,[[.781,4.103],[1.202,3.583],[1.853,2.026],[1.127,3.179]],-.625,.469,.07,slope)
+    }
+    const nozzle=link(air?'Thruster':'Engine',wing,.737,3.983,-.949)
+    pod(sword?red:blast?blue:navy,.768,3.978,-1.003,.46,1.061,.577,.14,8)
+    cyl(steel,.769,3.81,-1.329,.216,.261,'z',8)
+    cyl(K,.769,3.81,-1.475,.177,.069,'z',8)
+    cyl(air?amber:L,.769,3.81,-1.53,.122,.053,'z',8)
+   }else{
+    // A split, tapered aureole mounted on the backpack.
+    link('Halo',pack,0,5.426,-1.212)
+    for(let i=0;i<28;i++){
+     function band(j,r){
+      const t=j/28,a=.152+t*2.321
+      const width=.007+.066*sin(t*PI)**.77
+      return [sin(a)*(1.588+width*r),5.426+cos(a)*(1.588+width*r),-1.237+.047*abs(r)]
+     }
+     for(const k of [-1,0]){
+      const a=band(i,k),b=band(i,k+1),c=band(i+1,k+1),d=band(i+1,k)
+      quad(k?gold:sun,a,b,c,d);quad(k?gold:sun,d,c,b,a)
+     }
+    }
+    link('Mantle',pack,.595,4.276,-.814)
+    pod(black,.769,4.337,-.877,.747,.792,.691,.16,8)
+    plate(pearl,[[.491,4.27],[.814,4.943],[1.417,5.348],[1.038,4.424],[.705,4.043]],-.841,.525)
+    plate(gold,[[.681,4.391],[1.341,5.225],[.933,4.485]],-.792,.615)
+    // +Y is the drone's flight axis. Centre each leaf on its own origin for free flight.
+    for(let i=0;i<4;i++){
+     const len=orbitSpan[i],w=[.88,1,.96,.84][i]
+     link('Feather'+i,pack,0,0,0)
+     frame(([x,y,z])=>[x*w,(y-.5)*len,z],()=>{
+      const camber=(x,y)=>-.29*abs(x)-.061*abs(y-.45)
+      for(const turn of [0,PI])at(zero,[0,turn,0],()=>{
+       const a=turn?-1:1
+       const leaf=(c,shape,z,t)=>plate(c,shape.map(([x,y])=>[x*a,y]),z,t,.074,camber)
+       leaf(black,[[-.165,0],[-.379,.288],[-.338,.547],[-.005,1],[.293,.679],[.368,.252],[.149,.036]],.164,.175)
+       leaf(steel,[[.004,.085],[.425,.381],[.533,.719],[.236,.582],[.045,.384]],.19,.219)
+       leaf(black,[[.007,.061],[.404,.396],[.553,.769],[.235,.593],[.071,.399]],.208,.209)
+       leaf(gold,[[-.28,.213],[-.251,.574],[-.004,.994],[.239,.668],[.107,.413]],.19,.124)
+       leaf(pearl,[[-.215,.397],[-.196,.624],[0,.966],[.199,.646],[.094,.477]],.214,.116)
+       leaf(sun,[[-.245,.334],[-.204,.572],[-.012,.954],[-.129,.584]],.242,.106)
+       leaf(black,[[-.279,.189],[.019,.09],[.292,.313],[.26,.581],[.089,.432],[-.243,.316]],.264,.169)
+       leaf(gold,[[-.213,.251],[-.104,.209],[.093,.341],[-.061,.314]],.286,.115)
+       leaf(i===0?red:gold,[[.157,.234],[.314,.322],[.382,.514],[.252,.395]],.272,.117)
+      })
+     })
+    }
+   }
+   if(blast){
+    link('WaveCannon',pack,.924,4.239,-.869)
+    at([.924,4.239,-.869],[.124,0,-.196],()=>{
+     cyl(steel,0,0,0,.284,.639,'x',10)
+     pod(blue,0,.562,0,.548,1.504,.626,.099,8)
+     box(W,0,.826,0,.572,.832,.661)
+     box(blue,0,1.148,0,.603,.308,.697)
+     box(amber,0,.519,.339,.249,.177,.048)
+     cyl(black,0,2.042,0,.204,1.649,'y',12)
+     cyl(steel,0,2.277,0,.216,.104,'y',12)
+     cyl(S,0,2.866,0,.253,.266,'y',12)
+     cyl(K,0,3.012,0,.199,.068,'y',12)
+     cyl(indigo,0,3.055,0,.123,.034,'y',12)
+    })
+    link('Missiles',pack,1.237,4.04,-.821)
+    pod(blue,1.237,4.04,-.821,.596,.614,.811,.17,8)
+    box(black,1.237,4.04,-.409,.506,.489,.186)
+    for(const u of [-1,1])for(const v of [-1,1]){
+     cyl(steel,1.237+.116*u,4.04+.113*v,-.304,.101,.069,'z',8)
+     cyl(8,1.237+.116*u,4.04+.113*v,-.256,.068,.048,'z',8)
+    }
+   }
   })
- }
- for(let obj of parts)if(obj.name=='Helmet'||obj.name.startsWith('Optic')){
-   obj.p[1]=4+(obj.p[1]-4)*1.046;obj.p[0]*=1.033
-   for(let f of obj.t)for(let p of f.slice(1)){p[0]*=1.033;p[1]*=1.046}
  }
  return parts
 }
 
 ;
-// One vertex-coloured mesh per rigid part. Bake studio shading once, as for Orbit.
-// All three forms are constructed at startup. A switch only reparents existing nodes.
+// Shared rigid parts retain their geometry when detached or reset.
+function makeRig(mode,parent){
+ const material=new T.MeshBasicMaterial({vertexColors:true})
+ const colors=cinderPalette.map(hex=>new T.Color(parseInt(hex,16)))
+ const va=new V(),vb=new V()
+ const rig={},parts=cinderParts(mode),nodes=[]
+ for(const part of parts){
+  const {name,p,t}=part,ref=parts[part.parent]
+  const node=group(ref?nodes[part.parent]:parent)
+  node.position.fromArray(p)
+  if(ref)node.position.sub(va.fromArray(ref.p))
+  node.name=name;rig[name]=node;nodes.push(node)
+  if(!t.length)continue
+  const v=new Float32Array(t.length*9),c=new Uint8Array(v.length)
+  let i=0
+  for(const [index,a,b,d] of t){
+   va.fromArray(b).sub(vb.fromArray(a))
+   vb.set(d[0]-a[0],d[1]-a[1],d[2]-a[2])
+   const n=va.cross(vb).normalize(),col=colors[index]
+   const key=Math.max(0,-.48*n.x+.73*n.y+.48*n.z)
+   const edge=Math.max(0,.85*n.x+.32*n.y-.43*n.z)
+   const bright=index>=5&&index<=16&&index!==14||index===28||index===29
+   const shade=bright?.91+.24*key:.51+.21*n.y+.49*key+.28*edge
+   for(const point of [a,b,d]){
+    v.set(point,i)
+    c[i++]=Math.min(255,Math.round(255*col.r*shade))
+    c[i++]=Math.min(255,Math.round(255*col.g*shade))
+    c[i++]=Math.min(255,Math.round(255*col.b*shade))
+   }
+  }
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.BufferAttribute(v,3))
+  geo.setAttribute('color',new T.BufferAttribute(c,3,true))
+  mesh(node,geo,material,0,0,0)
+ }
+ rig.root=nodes[0]
+ return rig
+}
+
+// Cinder uses one set of authored attachment points for all three rigs.
 function cinderRobot(){
  const base=group(S),body=group(base),shadow=ring(S,0,.07,0,1.89,1.89,0x101629)
  shadow.material.transparent=true;shadow.material.opacity=.29
- const material=new T.MeshBasicMaterial({vertexColors:true})
- const colors=cinderPalette.map(hex=>new T.Color(parseInt(hex,16)))
- const va=new V(),vb=new V(),PI=Math.PI,sin=Math.sin,smooth=T.MathUtils.smoothstep
- function makeRig(mode,parent){
-  const rig={},parts=cinderParts(mode),nodes=[]
-  for(const part of parts){
-   const {name,p,t}=part,ref=parts[part.parent]
-   const node=group(ref?nodes[part.parent]:parent)
-   node.position.fromArray(p)
-   if(ref)node.position.sub(va.fromArray(ref.p))
-   node.name=name;rig[name]=node;nodes.push(node)
-   if(!t.length)continue
-   const v=new Float32Array(t.length*9),c=new Uint8Array(v.length)
-   let i=0
-   for(const [index,a,b,d] of t){
-    va.fromArray(b).sub(vb.fromArray(a))
-    vb.set(d[0]-a[0],d[1]-a[1],d[2]-a[2])
-    const n=va.cross(vb).normalize(),col=colors[index]
-    const key=Math.max(0,-.48*n.x+.73*n.y+.48*n.z)
-    const edge=Math.max(0,.85*n.x+.32*n.y-.43*n.z)
-    const shade=index>=5&&index<=16&&index!==14?.87+.25*key:.59+.22*n.y+.35*key+.23*edge
-    for(const point of [a,b,d]){
-     v.set(point,i)
-     c[i++]=Math.min(255,Math.round(255*col.r*shade))
-     c[i++]=Math.min(255,Math.round(255*col.g*shade))
-     c[i++]=Math.min(255,Math.round(255*col.b*shade))
-    }
-   }
-   const geo=new T.BufferGeometry()
-   geo.setAttribute('position',new T.BufferAttribute(v,3))
-   geo.setAttribute('color',new T.BufferAttribute(c,3,true))
-   mesh(node,geo,material,0,0,0)
-  }
-  rig.root=nodes[0]
-  return rig
- }
+ const PI=Math.PI,sin=Math.sin,smooth=T.MathUtils.smoothstep
  const forms3d={force:makeRig(0,body),sword:makeRig(1,body),blast:makeRig(2,body)}
  const b={id:0,base,p:base.position,body,shadow,pose,bindRack,selectVisual,resetVisual}
  const jet=b.jet=group(base,0,3.2,0),craft=makeRig(3,jet).root
@@ -868,13 +963,13 @@ function cinderRobot(){
   r.list=sides.map((lr,j)=>{
    const s=j?1:-1,edge=weapon(r,lr,s,form)
    const nozzle=r['Thruster_'+lr],gun=r['WaveCannon_'+lr]
-   const jet=nozzle?exhaust(nozzle,.024*s,-.03,-.75,j?cyan:red):null
+   const jet=nozzle?exhaust(nozzle,.032*s,-.173,-.62,j?cyan:red):null
    const cannon=gun?group(gun,0,0,0):null
    if(cannon){
     cannon.rotation.set(.124,0,-s*.196)
     light(cannon,0,3.13,0,.287,.521,.29,cyan)
    }
-   const emitter=light(r.Torso,s*.365,.594,.615,.103,.05,.047,
+   const emitter=light(r.Torso,s*.493,1.152,.613,.103,.05,.047,
     form==='sword'||form==='force'&&s<0?0xff8066:cyan)
    const port=r['Missiles_'+lr]
    const salvo=port?light(port,0,0,.656,.167,.167,.279,cyan):null
@@ -889,9 +984,16 @@ function cinderRobot(){
    r.Rifle_R.add(forms3d.force.Rifle_R.children[0].clone())
    r.Wrist_R.add(r.Rifle_R)
   }
+  if(form==='sword'){
+   // Two edges interlock during the charged sweep. Keep the left hand's original for guard.
+   r.fused=r.FlameBlade_L.clone()
+   r.fused.name='TwinBlade'
+   r.list[0].edge.add(r.fused)
+   r.fused.visible=false
+  }
   r.rifle=r.Rifle_R
   if(r.rifle){
-   r.muzzle=group(r.rifle,-.41,-.876,.859)
+   r.muzzle=group(r.rifle,-.73,-1.029,1.393)
    light(r.muzzle,0,0,.102,.114,.127,.431,0xffff9d)
   }
   r.packThrust=[-1,1].map(s=>exhaust(r.Backpack,.285*s,-.216,-.431,form==='sword'?red:cyan))
@@ -904,8 +1006,9 @@ function cinderRobot(){
   rack.o.add(r.Backpack);r.Backpack.position.set(0,0,0)
   r.rack=rack
   if(rack.form==='sword')for(const a of r.list){
-   a.stowed=a.edge.clone();r.Backpack.add(a.stowed)
-   a.stowed.position.set(a.s*.46,.564,-.423)
+   a.stowed=a.edge.clone(false);r.Backpack.add(a.stowed)
+   a.stowed.add((a.s<0?r.FlameBlade_R:r.FlameBlade_L).clone())
+   a.stowed.position.set(a.s*.41,.468,-.681)
    a.stowed.rotation.set(PI/2,0,a.s*.281,'ZXY')
   }
  }
@@ -941,9 +1044,9 @@ function cinderRobot(){
    if(a.gun){
     // Pivot the asymmetric barrel about its trunnion and keep the muzzle clear of the ear.
     const level=mounted?aim:parked?0:1
-    a.gun.position.y=.123+.52*level
+    a.gun.position.y=.111+.64*level
     a.gun.rotation.set(1.447*level,0,.196*a.s*level,'XZY')
-    a.gun.position.z=-.33-(mounted?.155*recoil*level:0)
+    a.gun.position.z=-.389-(mounted?.155*recoil*level:0)
     a.cannon.visible=mounted&&level>.6&&recoil>.48
     a.missiles.rotation.x=parked?-.13:0
    }
@@ -1016,14 +1119,14 @@ function cinderRobot(){
   const crouch=sweep?atk*(.3+.36*(1-swing)):prep*.38
   const run=Math.abs(stride),lock=cast?Math.min(1,cast.age*14,(cast.duration-cast.age)*11):0
   const {Pelvis:hip,Torso:torso,Helmet:head}=rig
-  hip.position.y=2.42+(menu?.042*pulse:0)+.084*run+.072*atk-1.36*fall-crouch-.17*join
+  hip.position.y=2.71+(menu?.042*pulse:0)+.084*run+.072*atk-1.36*fall-crouch-.17*join
   hip.rotation.set(-1.44*fall-.24*stun+(boost?.43:0)+.109*move+.091*atk,0,-strafe*(boost?.32:.108)+stun*.12)
   torso.position.y=.3+split*1.45+join*2.15
   torso.rotation.set(-.08*stun+.064*run+.51*crouch+(overhead?.39*arc:rise?-.24*arc:thrust?.32:0)*atk,
    turn+.086*stride+(menu?.114:0)-prep*.54,(cut?.14:rise?.215:0)*atk)
   head.rotation.set(-hip.rotation.x*.31-.56*torso.rotation.x+(menu?.096:.017*pulse),spin?0:-torso.rotation.y*.61,-torso.rotation.z*.41)
   rig.Core_Nose.position.z=.45+join*1.5+.099*detach
-  if(blast)rig.Optic_L.rotation.x=.68*(1-aim)
+  if(blast)rig.Optic_L.rotation.x=-.455*(1-aim)
   if(rig.rifle){
    rig.rifle.visible=!kind&&!guard&&(!sword||key==='burst')
    rig.muzzle.visible=rig.rifle.visible&&fire>.64
@@ -1041,11 +1144,11 @@ function cinderRobot(){
    }
    const lift=air||boost?(right?.86:.22):Math.max(0,-stride*s)*.46
    a.hip.rotation.set(.02+(boost?.41:0)+stride*.51*s-lift+(right?-.55:.23)*atk+.31*fall+.14*stun-(right?1.1:.53)*crouch,
-    s*.055,s*(.036+.048*run+.108*atk+.11*crouch))
+    s*.055,s*(.071+.048*run+.108*atk+.11*crouch))
    a.knee.rotation.x=lift*.69+Math.max(0,s*stride)*.32+.29*atk+.054+(right?1.36:.85)*crouch
    a.foot.rotation.x=(air||boost?.29:0)-.12*run-.31*crouch
-   let ax=.172*s*stride+(boost?.47:0)+.036*pulse,ay=0,az=s*(.081+.021*pulse+stun*.4),ex=-.16
-   if(menu){ax+=right?.38:.24;ex-=right?.55:.19;az+=s*.143}
+   let ax=.172*s*stride+(boost?.47:0)+.036*pulse,ay=0,az=s*(.072+.021*pulse+stun*.4),ex=-.16
+   if(menu){ax+=right?.27:.18;ex-=right?.41:.14;az+=s*.055}
    if(right&&rig.rifle?.visible){
     ax-=.66*lock;ex-=.26*lock;ay+=.39*lock
     rig.rifle.rotation.z=.58*lock
@@ -1068,9 +1171,14 @@ function cinderRobot(){
    hand.rotation.set(0,0,0)
    edge.visible=sword?(!rig.rifle.visible||!right)&&(!sweep||right):
      !!kind&&(right||spin)||key==='lance'&&right&&!cast.fired
+   if(sword&&right){
+    rig.fused.visible=sweep
+    rig.FlameBlade_R.position.x=sweep?-.143:0
+    rig.fused.position.x=.143
+   }
    if(!edge.visible)continue
    const size=sweep&&right?1+atk*(rules.comboShot.reach-4)/2.36:blast?1.44:1+.48*atk+.44*prep
-   edge.scale.set(sweep?1.34:1,1,size)
+   edge.scale.set(sweep?1.27:1,sweep?1.19:1,size)
    if(guard){
     aimEdge(a,-s*(.92+.47*sin(time*18)),.83*s*Math.cos(time*18),s*.37)
    }else if(kind){
@@ -1088,336 +1196,123 @@ function cinderRobot(){
  return b
 }
 
+
 ;
-// Armature and original panel geometry. One vertex-colored mesh per articulated link.
+// Orbit's eight feather meshes are also the sources of the flight clones in equipment.js.
 function robot(id){
-if(!id)return cinderRobot()
-const base=group(S),body=group(base,0,3),torso=group(body),head=group(torso,0,2.15,.04),pack=group(torso,0,1.32,-.98)
-const legs=[],knees=[],arms=[],elbows=[],pods=[],wings=[],jets=[],blades=[],feet=[]
-const I=0x101629, D=0x232c41, F=0x47526c, M=0x8798b2,W=0xf4f8ff,B=0xbacde2,
- C=id?0x2753df:0xe72a39, A=id?0x458aff:0xff5934,H=id?0x172e80:0x8e1632,
- L=id?0x36ffff:0xffbf26, Y=0xffb01f
-const geo=new Map, mat=new T.MeshBasicMaterial({vertexColors:true})
-function plate(g,x,y,z,w,h,d,color,rz=0,rx=0,taper=1,dz=0){
- let a=geo.get(g)
- if(!a)geo.set(g,a={v:[],c:[]})
- const first=a.v.length
- const euler=new T.Euler(rx,0,rz),rgb=new T.Color(color)
- function section(j,scale){
-  let xx=w/2*scale*(j>0?taper:1),zz=d/2*scale*(j>0?Math.sqrt(taper):1)
-  return [[.72,1],[-.72,1],[-1,.62],[-1,-.62],[-.72,-1],[.72,-1],[1,-.62],[1,.62]]
-   .map(([u,v])=>new V(u*xx,h/2*j,v*zz+dz*j/2).applyEuler(euler).add(new V(x,y,z)))
- }
- function face(a1,a2,a3,a4){
-   const n=a2.clone().sub(a1).cross(a3.clone().sub(a1)).normalize()
-   let shade=.58+.42*n.y-.16*n.x+.13*Math.abs(n.z)
-   if(color===L||color===0xffffff)shade=1
-   for(let p of a4?[a1,a2,a3,a3,a4,a1]:[a1,a2,a3]){a.v.push(p.x,p.y,p.z);a.c.push(rgb.r*shade,rgb.g*shade,rgb.b*shade)}
- }
- const s=1-Math.min(.4,.19*Math.min(w,d)/h),b=section(-1,.88),u=section(s,1),t=section(1,.84)
- for(let i=0;i<8;i++){
-   let k=(i+1)%8
-   face(b[i],u[i],u[k],b[k]);face(u[i],t[i],t[k],u[k])
- }
- for(let k=1;k<7;k++){face(b[0],b[k],b[k+1]);face(t[0],t[k+1],t[k])}
- // Reverse-wound, slightly expanded shells trace an ink silhouette.
- if(Math.min(w,h,d)>.25&&color!==L){
-  let end=a.v.length
-  const ink=new T.Color(0x101728)
-  for(let i=first;i<end;i+=9)for(let k of [6,3,0]){
-   const v=new V(a.v[i+k]-x,a.v[i+k+1]-y,a.v[i+k+2]-z)
-   v.setLength(v.length()+.042)
-   a.v.push(x+v.x,y+v.y,z+v.z);a.c.push(ink.r,ink.g,ink.b)
+ if(!id)return cinderRobot()
+ const base=group(S),r=makeRig(4,base),body=r.Pelvis,torso=r.Torso,head=r.Helmet,pack=r.Backpack
+ const pair=key=>[r[key+'_R'],r[key+'_L']]
+ const legs=pair('Hip'),knees=pair('Knee'),arms=pair('Shoulder'),elbows=pair('Elbow'),feet=pair('Foot')
+ const blades=pair('Saber'),wings=pair('Mantle'),halos=pair('Halo')
+ const pods=['R','L'].flatMap(s=>[0,1,2,3].map(i=>r['Feather'+i+'_'+s]))
+ const jets=wings.map(w=>{
+  const nozzle=group(w,0,-.36,-.47)
+  for(const [z,l,width,tint] of [[-.64,1.31,.072,0xffbf31],[-.31,.71,.115,0xfffce3]]){
+   const m=mesh(nozzle,cube,new T.MeshBasicMaterial({color:tint}),0,0,z)
+   m.scale.set(width,width,l)
+  }
+  return nozzle
+ })
+ const shadow=ring(S,0,.07,0,1.95,1.95,0x101629)
+ shadow.material.transparent=true;shadow.material.opacity=.29
+ const tip=group(blades[0],0,0,3.64),muzzle=group(r.Rifle_R,-.73,-1.029,1.393)
+ const joints=[torso,head,...arms,...elbows],previous=joints.map(j=>j.quaternion.clone())
+ let lastKind='',spread=0
+ // Local +Y of each feather is the long axis, shared with updateDrones().
+ function fan(j,s,open,time,boost,air,kind){
+  const pulse=Math.sin(time*2.25),wing=wings[j],halo=halos[j]
+  wing.rotation.set(-.24*(1-open),0,s*(.1-.25*open))
+  halo.scale.setScalar(.71+.36*open)
+  halo.position.y=1.298-.17*(1-open)
+  jets[j].visible=boost||air||!!kind
+  jets[j].scale.z=(boost?1.65:.64)*(1+.14*Math.sin(time*32+j))
+  jets[j].rotation.x=-.65
+  for(let i=0;i<4;i++){
+   const leaf=pods[j*4+i],len=orbitSpan[i]
+   const angle=T.MathUtils.lerp(2.395+i*.173,.809+i*.603,open)+.021*pulse
+   const sweep=.761*(1-open)+.07+(boost?.18:0)
+   leaf.rotation.set(-sweep,0,-s*angle,'ZXY')
+   leaf.position.set(0,len*.499,0).applyQuaternion(leaf.quaternion)
+   leaf.position.y+=.126-.123*i
+   leaf.position.x+=s*(.659+.131*i)
+   leaf.position.z-=.508+.115*(3-i)
   }
  }
-}
-const part=g=>(...args)=>plate(g,...args)
-const p=part(torso),q=part(head),a=part(body),r=part(pack)
-a(0,0,0,1.46,.52,1,I)
-a(0,0,.53,.46,.47,.34,C,0,0,1.55)
-p(0,.79,0,1.21,1.13,.98,D,0,0,1.25)
-for(let i=0;i<3;i++)p(0,.34+i*.24,.52-i*.02,.9,.19,.21,i===2?F:I,0,0,1.2)
-p(0,1.38,0,1.64,1.12,1.23,I,0,0,1.48)
-p(0,1.34,.57,.74,.91,.53,H,0,0,1.9,.22)
-p(0,1.32,.83,.19,.55,.154,L,0,0,2.45,.18)
-p(0,1.8,0,1.37,.27,1.19,F)
-p(0,1.98,0,.63,.52,.66,I)
-q(0,.23,0,1.02,.96,1.03,I,0,0,1.17)
-q(0,.57,-.1,1.24,.67,1.09,id?C:W,0,0,.76,-.24)
-q(0,.33,.54,.94,.19,.16,L,0,0,1.09)
-q(0,.51,.53,.71,.19,.36,D,0,0,1.5)
-q(0,.13,.5,.41,.39,.36,F,0,0,1.18)
-q(0,.04,.59,.2,.27,.23,C,0,0,1.35)
-q(0,.79,-.25,.26,id?.67:.83,1,id?Y:C,0,-.42,.48,-.53)
-q(0,.71,.42,.18,.26,.16,L)
-if(id){
- q(0,.79,-.66,.21,.58,1.36,L,0,-.23,.41,-.53)
- q(0,.67,.45,.21,.45,.17,Y,0,-.25,.38)
- q(0,.27,.69,.11,.26,.076,D,0,0,1.4)
- p(0,1.32,.92,.056,.31,.1,0xffffff,0,0,.34,.18)
- p(0,.78,.66,.23,.29,.28,Y,.78)
-}else{
- q(0,.79,-.08,.38,.25,1.12,C,0,-.13,.84,-.33)
- q(0,.21,.68,.34,.06,.07,D)
- q(0,.09,.7,.28,.06,.07,D)
-}
-r(0,0,0,1.26,1.56,.94,D)
-r(0,.08,-.47,.87,1.25,.33,I)
-r(0,.03,-.64,.53,.53,.14,C,.785)
-r(0,.03,-.74,.23,.23,.12,L,.785)
-for(let s of [-1,1]){
- q(.49*s,.21,-.05,.27,.64,.87,id?B:W,-s*.17,.12,.92)
- q(.62*s,.34,-.2,.21,.4,.38,D)
- q(.69*s,.31,-.2,.12,.17,.23,L)
- if(id){
-  q(s*.6,.51,-.23,.17,1.08,.41,Y,-s*.18,-.61,.41)
-  q(s*.52,.08,.37,.16,.53,.49,B,-s*.37,-.28,.91)
-  p(.46*s,1.48,.89,.14,.86,.22,Y,-s*.68,.1,1.46)
-  p(.51*s,1.59,.83,.24,.72,.31,C,-s*.63,.1,1.12)
- }else{
-  q(.48*s,.63,-.51,.17,.74,.47,C,-s*.23,-.84,.36)
-  q(.59*s,.01,.29,.12,.71,.61,W,-s*.08,-.22)
-  p(.32*s,1.28,.83,.14,.6,.24,W,-s*.39,.26,.54)
- }
- q(.34*s,.46,.53,.52,.13,.21,W,s*.19,.1)
- p(.71*s,1.46,.52,.83,.76,.73,C,-s*.35,.2,1.46)
- p(.81*s,1.7,.85,1,.21,.21,id?Y:W,s*.29)
- p(.8*s,1.39,.91,.47,.24,.12,I,s*.27)
- for(let k=0;k<2;k++)p((.8-k*.043)*s,1.32+k*.114,.974,.41,.064,.064,k?M:L,s*.27)
- p(1.08*s,1.46,-.21,.46,.85,1.03,H,0,0,1.22)
- a(.48*s,-.21,.56,.72,.97,.36,id?B:W,s*.14,-.25,.75)
- a(.46*s,-.42,.78,.51,.14,.07,D,s*.14)
- a(.96*s,-.27,-.08,.44,id?1.83:1.27,1.13,C,s*.27,-.17,.95)
- if(id){
-  a(s*1.01,-.34,.23,.27,1.53,.72,C,s*.29,-.19,.96)
-  a(s*1.26,-.83,.48,.19,.41,.44,Y,s*.29,-.19,.84)
- }
- a(1.15*s,-.47,-.3,.31,.84,.48,D,s*.27,-.15,.85)
- a(.52*s,-.21,-.55,.87,.86,.37,F,s*.2,.38,.72)
- const leg=group(body,.53*s,-.14),knee=group(leg,0,-1.15,0),foot=group(knee,0,-1.31,0)
- legs.push(leg);knees.push(knee);feet.push(foot)
- let f=part(leg),n=part(knee),b=part(foot)
- f(0,-.51,0,.62,1.16,.66,F)
- f(0,-.55,0,.76,.76,.83,id?B:W,0,0,1.11)
- n(0,.02,0,.8,.58,.76,I)
- n(0,-.71,-.08,.57,1.09,.73,W,0,0,1.54)
- n(0,-.6,-.44,.65,.96,.52,id?C:F,0,-.21,1.21)
- n(0,-.89,-.77,.44,.19,.1,L)
- n(0,-.49,.32,.41,1.09,.38,id?M:B,0,0,1.46,.18)
- n(0,-.11,.47,.42,.76,.42,C,0,.17,1.3,.13)
- n(0,.11,.7,.37,.088,.085,L)
- if(id){
-  n(.36*s,-.38,-.2,.15,1.32,.72,A,-s*.19,-.57,.78)
-  n(.36*s,-.4,-.09,.19,1.17,.72,D,-s*.19,-.57,.78)
-  n(.02*s,-.75,.49,.13,.54,.14,Y,-s*.13,-.15,1.12,.14)
- }else{
-  n(-.12*s,-.65,.54,.29,.21,.08,I,0,0,1.12,.06)
-  for(let j=0;j<2;j++)n(s*(-.16+.095*j),-.65,.586,.045,.144,.045,L,-s*.25,.23)
- }
- n(s*.37,-.57,-.24,.25,1,.5,C,-s*.19,-.3,.54)
- n(0,-1.17,0,.56,.51,.69,D)
- b(0,-.22,.13,.89,.27,1.6,I)
- b(0,-.047,.34,.86,.33,1.24,C,0,-.12,.79)
- b(0,.09,.27,.76,.31,.65,B,0,.29,.77)
- b(0,-.09,-.41,.8,.51,.48,H)
- const arm=group(torso,1.51*s,1.56,0),elbow=group(arm,0,-1.18,0)
- arms.push(arm);elbows.push(elbow)
- f=part(arm);n=part(elbow)
- // Recessed rear shoulder vents, visible from the chase camera.
- f(.23*s,.21,-.74,.81,.42,.16,I,-s*.27)
- for(let slot=-1;slot<=1;slot++)
-  f((.23+slot*.22)*s,.21-slot*.06,-.835,.105,.28,.06,L,s*(id?.32:-.48))
- f(0,-.48,0,.55,1.42,.6,D)
- f(.09*s,-.76,0,.61,.58,.74,B)
- f(.22*s,.02,0,1.08,.86,1.21,H,-s*.1,.08,1.18)
- f(.19*s,.23,0,1.12,.7,1.43,id?C:W,-s*.27,.04,1.32)
- if(id){
-  f(.55*s,.52,-.16,.55,1.48,1.04,C,-s*.67,-.32,.27)
-  f(.68*s,.45,-.21,.55,1.08,1.12,W,-s*.48,-.34,.21)
-  f(.68*s,.45,.13,.16,1.37,.49,Y,-s*.72,-.38,.18)
-  f(.72*s,-.03,.17,.38,.67,.87,C,s*.25,-.25,.79)
- }else{
-  f(.55*s,.46,-.12,.58,.91,1.27,C,-s*.51,-.27,.75)
-  f(.61*s,.36,.22,.61,.42,1.02,W,-s*.13,-.12,.93)
-  f(.81*s,.08,.25,.37,.23,1,C,.21*s)
-  for(let j=0;j<2;j++)f(s*(.65+.14*j),.32,.73,.07,.17,.057,D,-s*.14)
- }
- f(.27*s,.13,.68,.87,.15,.17,D,s*.25)
- f(.36*s,.18,.77,.46,.068,.071,L,s*.25)
- f(.74*s,.06,-.25,.37,.61,.79,F,-s*.16)
- n(0,.01,0,.66,.49,.65,I)
- n(.02*s,-.58,.09,.57,1,.7,id?C:W,0,0,1.46)
- n(.26*s,-.51,0,.44,1.35,.78,id?W:C,-.16*s,-.22,1.26)
- n(.31*s,-.53,.41,.2,.61,.14,D,-.16*s,-.12)
- n(.31*s,-.53,.5,.066,.44,.07,L,-.16*s,-.12)
- if(id){
-  n(.38*s,-.28,-.24,.22,1.49,.67,C,-s*.21,-.49,.54)
-  n(.47*s,-.34,-.29,.19,1.27,.67,Y,-s*.21,-.49,.54)
- }else{
-  n(s*.54,-.52,-.12,.22,.71,.82,D,-.17*s,-.26)
-  n(s*.54,-.54,.24,.23,.44,.21,C,-.17*s,-.26)
- }
- n(0,-1.17,.12,.52,.5,.59,I)
- for(let j=0;j<3;j++)n(.06*s,-1.32+j*.14,.39,.43,.099,.15,F)
- n(.29*s,-1.15,.14,.089,.47,.4,D)
- n(.34*s,-1.12,.14,.045,.19,.19,L,.78)
- // Stylized unit insignia inlaid on the outside of each pauldron.
- f(s*.912,.01,.03,.11,.29,.58,I,s*.1)
- for(let index=0;index<=id;index++)f(s*.983,.04,-.09*id+.18*index,.058,.19,.084,L,s*.1,-.38)
- n(.14*s,-.26,-.48,.34,.9,.32,F,-.1*s,-.21,.92)
- n(.14*s,-.32,-.7,.18,.54,.17,L,-.1*s,-.21,.65)
- if(!id){f(.2*s,.06,.766,.27,.058,.07,I,s*.25)}
- const blade=group(elbow,0,-1.2,.35);blades.push(blade)
- plate(blade,0,0,1.91,id?.27:.43,4,.16,L,0,Math.PI/2,.06)
- plate(blade,0,0,1.89,id?.12:.21,3.8,.195,0xffffff,0,Math.PI/2,.075)
- plate(blade,0,0,.34,.98,.26,.24,H,.27,Math.PI/2,.81)
- plate(blade,0,0,.42,.72,.13,.28,Y,.27,Math.PI/2,.66)
- blade.visible=false
- const wing=group(pack,.57*s,0,0);wings.push(wing)
- f=part(wing)
- f(.36*s,0,-.12,.83,2.13,1.08,I,-.21*s)
- f(.45*s,.21,-.18,.74,1.87,1.18,C,-.21*s)
- f(.46*s,.26,-.77,.38,1.33,.17,D,-.21*s)
- for(let k=-1;k<2;k++)f((.46+.06*k)*s,.24+.29*k,-.89,.31,.13,.124,L,-.21*s)
- f(.22*s,-.91,-.43,.82,.73,.86,F,0,.48,.75)
- f(.22*s,-1.17,-.75,.66,.58,.65,I,0,.61,.87)
- f(.22*s,-1.39,-.91,.54,.17,.52,L,0,.61,.87)
- const jet=group(wing,.22*s,-1.4,-.93);jets.push(jet)
- plate(jet,0,-1.06,0,.04,2.4,.055,L,0,0,12)
- plate(jet,0,-.54,0,.1,1.44,.11,0xffffff,0,0,4)
- jet.rotation.x=.85;jet.visible=false
- if(!id){
-  f(1.11*s,.99,-.33,.82,3.13,.77,D,-s*.56,-.57,.46)
-  f(1.42*s,1.37,-.11,.44,3.39,.48,C,-s*.52,-.57,.17)
-  f(1.23*s,1.21,-.58,.36,3.02,.44,W,-s*.57,-.57,.19)
-  f(1.07*s,.92,-.81,.13,2.1,.15,L,-s*.58,-.57,.66)
-  f(1.37*s,-.71,-.41,.22,2.38,.69,H,s*.86,.35,3.1)
-  f(1.53*s,-.69,-.63,.18,2.32,.53,A,s*.86,.35,2.75)
- }else{
-  f(.96*s,.11,-.2,.31,2.31,.42,Y,-s*1.38,-.17,.64)
-  for(let k=0;k<4;k++){
-   let pod=group(pack);pods.push(pod)
-   const v=part(pod)
-   v(0,0,0,.69,2.57,.42,H,0,-.12,.32)
-   v(.15*s,.13,0,.44,2.71,.46,C,0,-.12,.28)
-   v(.04*s,.17,-.2,.32,2.59,.17,A,0,-.12,.28)
-   v(.21*s,.42,-.22,.11,2.36,.13,L,0,-.12,.47)
-   v(-.18*s,-.19,0,.19,1.99,.5,W,0,-.12,.53)
-   v(0,-.64,0,.62,.22,.59,Y)
-   v(.1*s,.14,.24,.16,1.76,.12,L,0,-.12,.29)
-  }
- }
-}
-for(const [joint,{v,c}] of geo){
- const geometry=new T.BufferGeometry()
- geometry.setAttribute('position',new T.Float32BufferAttribute(v,3))
- geometry.setAttribute('color',new T.Float32BufferAttribute(c,3))
- mesh(joint,geometry,mat,0,0,0)
-}
-geo.clear()
-const shadow=ring(S,0,.07,0,2,2,I);shadow.material.transparent=true;shadow.material.opacity=.29
-const tip=group(blades[0],0,0,3.91),muzzle=group(elbows[0],0,-1.69,.17)
-const joints=[torso,head,...arms,...elbows]
-const previous=joints.map(j=>j.quaternion.clone())
-let lastKind=''
-function pose({time=0,dt=0,menu=false,selected=false,move=0,strafe=0,air=false,guard=false,boost=false,mode=0,split=0,fire=0,hit=0,down=0,kind='',phase=0,special=0,side=1}={}){
- if(kind!==lastKind&&kind)joints.forEach((j,i)=>previous[i].copy(j.quaternion))
- lastKind=kind
- const sin=Math.sin,PI=Math.PI,flap=sin(time*2.25),run=Math.min(1,Math.hypot(move,strafe)),stride=sin(time*12)*run
- const cut=kind==='cut',back=kind==='back',finish=kind==='finish',thrust=kind==='thrust',
-       rise=kind==='rise',spin=kind==='spin',dive=kind==='dive',burst=kind==='burst'
- const atk=kind?Math.min(1,phase*6,(1-phase)*4.5):0
- const u=Math.max(0,Math.min(1,(phase-.25)*1.9)),swing=u*u*(3-2*u),arc=(swing-.5)*2
- const lock=Math.min(1,fire*4),stun=Math.min(1,hit*2),fall=Math.min(1,down*3.7)
- const fold=special*special*(3-2*special),wingsOut=id?0:(mode?1-fold:fold)
- const turn=phase<.52?phase/.52*.95:.95+(phase-.52)/.48*.05
- body.position.y=3-(air?0:run*.12)-fall*2.09+(menu?.066*flap:0)
- body.rotation.set(-1.41*fall-.25*stun+(boost?.64:0)+.14*move+.18*atk,0,-strafe*(boost?.45:.18)+stun*.14)
- torso.rotation.set(-.09*stun+.06*run+(finish?.56*arc:rise?-.45*arc:dive?.68:thrust?.32:0)*atk,
-  (spin?side*PI*2*turn:(cut||back||burst)?(back?-1:1)*arc*1.19*atk:thrust?.31*atk:lock*.21)+.11*stride+(menu?(id?-.21:.23):0),
-  (cut?.24:back?-.27:rise?.31:finish?-.11:0)*atk)
- head.rotation.set(-body.rotation.x*.48+(menu?.12:0),spin?0:-torso.rotation.y*.67,-torso.rotation.z*.52)
- torso.position.y=split*1.45
- pack.rotation.z=0
- for(let j=0;j<2;j++){
-  const s=j?1:-1,l=legs[j],k=knees[j],f=feet[j],a=arms[j],e=elbows[j]
-  let lift=(air||boost)?(j?.19:.98):Math.max(0,-stride*s)*.49
-  let bend=Math.max(0,s*stride)*.34
-  l.rotation.set((boost?.41:.03)+stride*.53*s-lift+(j?.29:-.65)*atk+.31*fall+.18*stun,s*.12,s*(.14+.07*run+.08*atk))
-  k.rotation.x=lift*.68+bend+atk*(j?.44:.38)+.08
-  f.rotation.x=(air||boost?.41:0)-.15*bend
-  if(menu){
-   l.rotation.x+=(j?.2:-.14)*(id?1:-1)
-   l.rotation.z+=s*(id?.025:.09)
-   k.rotation.x+=j?.04:.1
-   f.rotation.x+=(j?-.15:.08)*(id?1:-1)
-  }
-  let ax=.17*s*stride+(boost?.42:0)+.07*flap,ay=0,az=s*(.18+.055*flap+stun*.43),ex=-.21
-  if(menu){
-   if(id){
-    ax+=j?-.16:.26;az+=s*(j?.28:.21);ex-=j?.49:.23;ay+=j?.19:0
-   }else{
-    ax+=j?.42:.2;az+=s*(j?.18:.12);ex-=j?.72:.99;ay+=j?-.26:.59
+ function pose({time=0,dt=0,menu=false,move=0,strafe=0,air=false,guard=false,boost=false,fire=0,hit=0,down=0,kind='',phase=0,special=0,side=1}={}){
+  if(kind!==lastKind&&kind)joints.forEach((j,i)=>previous[i].copy(j.quaternion))
+  lastKind=kind
+  const sin=Math.sin,PI=Math.PI,flap=sin(time*2.25),run=Math.min(1,Math.hypot(move,strafe)),stride=sin(time*12)*run
+  const cut=kind==='cut',back=kind==='back',finish=kind==='finish',thrust=kind==='thrust',
+        rise=kind==='rise',spin=kind==='spin',dive=kind==='dive',burst=kind==='burst'
+  const atk=kind?Math.min(1,phase*6,(1-phase)*4.5):0
+  const u=Math.max(0,Math.min(1,(phase-.25)*1.9)),swing=u*u*(3-2*u),arc=(swing-.5)*2
+  const lock=Math.min(1,fire*4),stun=Math.min(1,hit*2),fall=Math.min(1,down*3.7)
+  const target=menu?.982:special||b.cast?.key==='full'?1:boost?.74:guard?.17:air?.39:.054
+  spread=menu||!dt?target:T.MathUtils.lerp(spread,target,1-Math.exp(-dt*9))
+  r.Rifle_R.visible=!kind&&!guard
+  muzzle.visible=r.Rifle_R.visible&&fire>.46
+  const turn=phase<.52?phase/.52*.95:.95+(phase-.52)/.48*.05
+  body.position.y=2.71-(air?0:run*.12)-fall*2.09+(menu?.066*flap:0)
+  body.rotation.set(-1.41*fall-.25*stun+(boost?.64:0)+.14*move+.18*atk,0,-strafe*(boost?.45:.18)+stun*.14)
+  torso.rotation.set(-.09*stun+.06*run+(finish?.56*arc:rise?-.45*arc:dive?.68:thrust?.32:0)*atk,
+   (spin?side*PI*2*turn:(cut||back||burst)?(back?-1:1)*arc*1.19*atk:thrust?.31*atk:lock*.21)+.11*stride+(menu?-.024:0),
+   (cut?.24:back?-.27:rise?.31:finish?-.11:0)*atk)
+  head.rotation.set(-body.rotation.x*.48+(menu?.12:0),spin?0:-torso.rotation.y*.67,-torso.rotation.z*.52)
+  torso.position.y=.3
+  pack.rotation.z=0
+  for(let j=0;j<2;j++){
+   const s=j?1:-1,l=legs[j],k=knees[j],f=feet[j],a=arms[j],e=elbows[j]
+   const lift=(air||boost)?(j?.19:.98):Math.max(0,-stride*s)*.49
+   const bend=Math.max(0,s*stride)*.34
+   l.rotation.set((boost?.41:.03)+stride*.53*s-lift+(j?.29:-.65)*atk+.31*fall+.18*stun,s*.12,s*(.076+.07*run+.08*atk))
+   k.rotation.x=lift*.68+bend+atk*(j?.44:.38)+.08
+   f.rotation.x=(air||boost?.41:0)-.15*bend
+   if(menu){
+    l.rotation.x+=(j?.2:-.14)
+    l.rotation.z+=s*.025
+    k.rotation.x+=j?.04:.1
+    f.rotation.x+=(j?-.15:.08)
    }
-  }
-  if(!j&&lock){ax-=1.2*lock;ay+=.15*lock;ex-=.17*lock}
-  if(j&&lock&&id){az+=.42*lock;ex-=.59*lock}
-  if(kind&&(!j||burst||spin||mode===2)){
-   const handSide=j?-1:1
-   const aim=(finish?-1.48+1.32*arc:rise?-1.31-1.28*arc:dive?-1.08+.94*arc:thrust?-1.43:-1.33+.22*arc)
-   ax+=(aim-ax)*atk
-   ex+=((thrust?-.13-.97*(1-swing):-.22)-ex)*atk
-   ay+=((cut||back||burst)?arc*(back?-1:1)*.41+.23:spin?handSide*-.42:.18)*atk
-   az+=s*((spin?.82:.21)-.18)*atk
-  }else if(j&&kind){az+=s*.44*atk;ax+=.52*atk;ex-=.36*atk}
-  if(guard){ax=-1.16;ex=-1.04;ay=-s*.57;az=-s*.24}
-  else if(id&&kind&&j){az+=atk*.5;ax-=.64*atk}
-  a.rotation.set(ax+stun*.21,ay,az,'YZX')
-  e.rotation.x=ex
-  const blade=blades[j]
-  blade.visible=!!kind&&(!j||spin||burst||mode===2||(id&&back))
-  blade.rotation.x=1.57+(thrust?-.37:-.09)
-  blade.scale.z=.2+.82*atk
-  blade.rotation.y=0
-  if(guard){
-   blade.visible=true;blade.scale.z=1.18
-   a.rotation.x+=Math.sin(time*17+j*Math.PI)*.5
-   blade.rotation.y=s*Math.cos(time*17)*1.24
-  }
-  if(kind==='sweep'){
-   const sweep=T.MathUtils.smoothstep(phase,.21,.40)
-   if(!j){body.position.y-=.67*atk;torso.rotation.x+=.46*atk;torso.rotation.y=(sweep-.5)*2.2*atk}
-   l.rotation.x+=(j?.57:-.55)*atk;k.rotation.x+=(j?-.31:.96)*atk
-   blade.visible=!j;blade.scale.z=.3+3.1*atk
-   a.rotation.x-=.52*(1-sweep)*atk
-   blade.rotation.y=(sweep-.5)*2.25*atk
-   blade.rotation.x-=.82*(1-sweep)*atk
-  }
-  wings[j].rotation.z=s*(-wingsOut*.72+.05*flap-(menu&&!id?.07:0)+(boost?-.15:0)+(!id?.12*sin(PI*special):0))
-  wings[j].position.x=s*(.57+wingsOut*.97)
-  jets[j].visible=boost||air||!!kind||(menu&&selected)
-  jets[j].scale.y=(boost?1.64:menu?.4:.77)*(1+.14*sin(time*32+j))
-  jets[j].rotation.x=boost?.84:.85
-  if(id){
-   const out=Math.max(0,Math.min(1,4*special,(1-special)*6))
-   for(let n=0;n<4;n++){
-    const pod=pods[j*4+n],angle=n*.68-1.02+sin(time*1.36+n*.3)*.063
-    const dst=2.78+.11*flap+out*1.58+(spin||burst?.6*atk:0)
-    pod.position.set(s*(.76+dst*Math.cos(angle)),dst*Math.sin(angle),-.55+out*(3.6+sin(time*6+n*.4)))
-    pod.rotation.set(-.19+out*1.79,s*out*-.2,s*(-1.52+angle)*(1-out))
+   let ax=.17*s*stride+(boost?.42:0)+.07*flap,ay=0,az=s*(.086+.032*flap+stun*.43),ex=-.21
+   if(menu){ax+=j?-.12:.31;az+=s*.07;ex-=j?.13:.28}
+   if(!j&&lock){ax-=1.2*lock;ay+=.15*lock;ex-=.17*lock}
+   if(j&&lock){az+=.42*lock;ex-=.59*lock}
+   if(kind&&(!j||burst||spin)){
+    const handSide=j?-1:1
+    const aim=(finish?-1.48+1.32*arc:rise?-1.31-1.28*arc:dive?-1.08+.94*arc:thrust?-1.43:-1.33+.22*arc)
+    ax+=(aim-ax)*atk
+    ex+=((thrust?-.13-.97*(1-swing):-.22)-ex)*atk
+    ay+=((cut||back||burst)?arc*(back?-1:1)*.41+.23:spin?handSide*-.42:.18)*atk
+    az+=s*((spin?.82:.21)-.18)*atk
+   }else if(j&&kind){az+=s*.44*atk;ax+=.52*atk;ex-=.36*atk}
+   if(guard){ax=-1.16;ex=-1.04;ay=-s*.57;az=-s*.24}
+   else if(kind&&j){az+=atk*.5;ax-=.64*atk}
+   a.rotation.set(ax+stun*.21,ay,az,'YZX')
+   e.rotation.x=ex
+   const blade=blades[j]
+   blade.visible=!!kind&&(!j||spin||burst||back)
+   blade.rotation.x=1.57+(thrust?-.37:-.09)
+   blade.scale.z=.2+.82*atk
+   blade.rotation.y=0
+   if(guard){
+    blade.visible=true;blade.scale.z=1.18
+    a.rotation.x+=Math.sin(time*17+j*Math.PI)*.5
+    blade.rotation.y=s*Math.cos(time*17)*1.24
    }
+   fan(j,s,spread,time,boost,air,kind)
   }
+  // Blend from the last rendered pose, reaching full motion before contact.
+  if(kind&&phase<.28){
+   const weight=1-T.MathUtils.smoothstep(phase,0,.28)
+   joints.forEach((j,i)=>j.quaternion.slerp(previous[i],weight))
+  }
+  shadow.position.set(base.position.x,.07,base.position.z)
+  shadow.scale.setScalar(Math.max(.36,1-base.position.y*.027))
  }
- // Blend from the last rendered pose, reaching full motion before contact.
- if(kind&&phase<.28){
-  const weight=1-T.MathUtils.smoothstep(phase,0,.28)
-  joints.forEach((j,i)=>j.quaternion.slerp(previous[i],weight))
- }
- shadow.position.set(base.position.x,.07,base.position.z)
- shadow.scale.setScalar(Math.max(.36,1-base.position.y*.027))
-}
-pose()
-return {base,body,id,legs,arms,pack,pods,shadow,p:base.position,pose,tip,muzzle}
+ const b={base,body,id,legs,arms,pack,pods,shadow,p:base.position,pose,tip,muzzle}
+ pose()
+ return b
 }
 
 ;
@@ -1654,7 +1549,7 @@ function menu(i=pick){
  <div class=chooser>${pilots.map((q,j)=>`<button class="pick ${i===j?'on':''}" style="--paint:${j?'#1397d6':'#ea4b31'}" onclick="audio();beep(410,680);menu(${j})" aria-pressed="${i===j}">${q.symbol}${q.name}<small>0${j+1}</small></button>`).join('')}</div></section>
  <div class="row startrow"><button class=primary id=go onclick="start(false)">开始对战 ${arrow}</button><button class=minorBtn id=practice onclick="start(true)">自由训练</button></div>
  <div class="drag row">${icon('M5 8l-3 4 3 4m14-8 3 4-3 4M2 12h20')}拖动旋转机体</div>
- <div class=map><span class=code>V0.3.5　/　CAMPUS</span><div class=row>${icon('M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13zM9 9a3 3 0 1 0 6 0 3 3 0 1 0-6 0')}明德书院 · 运动场</div></div></div>`
+ <div class=map><span class=code>V0.3.5　/　ART 01</span><div class=row>${icon('M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13zM9 9a3 3 0 1 0 6 0 3 3 0 1 0-6 0')}明德书院 · 运动场</div></div></div>`
 }
 const surface=R.domElement
 surface.onpointerdown=e=>{if(state==='menu'){dragStart=[e.clientX,turned];surface.setPointerCapture(e.pointerId)}}
@@ -3209,8 +3104,8 @@ function lens(fov,offsetX=0,offsetY=0){
 }
 function hangar(dt){
  const b=bots[pick],vertical=C.aspect<=1
- const dist=vertical?Math.max(20,(b.id?13:10.8)/C.aspect):Math.max(11.8,(b.id?17.8:14)/C.aspect)
- lens(47,vertical?0:.188,vertical?.188:.003)
+ const dist=vertical?Math.max(20,(b.id?13:10.8)/C.aspect):Math.max(b.id?13.1:11.8,(b.id?18.4:14)/C.aspect)
+ lens(47,vertical?0:b.id?.166:.188,vertical?.188:.003)
  C.position.set(0,2.68,dist);C.lookAt(0,3.85,0)
  b.base.rotation.y=(pick?-.38:-.42)+turned+.115*Math.sin(age*.78)
  b.p.y=.23+.092*Math.sin(age*2.21)
@@ -3280,5 +3175,6 @@ function frame(){
 let refresh=true
 window.addEventListener('resize',()=>{refresh=true})
 menu();frame()
+
 
 </script></body></html>
