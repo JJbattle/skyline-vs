@@ -32,8 +32,8 @@ function wave(p,c,r=1){
  o.lookAt(C.position);fx.push({o,v:zero(),ttl:.22,life:.22,r})
 }
 function bladePath(b){
- if(!b.attack||b.attack.phase<.22||b.attack.phase>.82){b.prevTip=null;return}
- const tip=b.tip.getWorldPosition(zero()),hand=center(b).lerp(tip,.32)
+ if(!b.attack||b.attack.age<b.attack.move.wind-.115||b.attack.age>b.attack.move.wind+(b.attack.move.hits.length-1)*b.attack.move.interval+.12){b.prevTip=null;return}
+ const tip=b.tip.getWorldPosition(zero()),hand=b.tip.parent.getWorldPosition(zero())
  if(b.prevTip&&tip.distanceTo(b.prevTip)<8){
   let geo=new T.BufferGeometry().setFromPoints([b.prevHand,b.prevTip,tip,tip,hand,b.prevHand])
   let o=mesh(S,geo,new T.MeshBasicMaterial({color:b.id?0x65ffff:0xffc344,side:T.DoubleSide,transparent:true,depthWrite:false,opacity:.64}),0,0,0)
@@ -42,16 +42,17 @@ function bladePath(b){
  b.prevTip=tip;b.prevHand=hand
 }
 function init(b,z){
- Object.assign(b,{cost:rules.match.cost[b.id],budget:rules.match.budget,respawn:0,blink:false,aiFollow:null,hp:600,maxBP:b.id?125:100,guard:0,guardCD:0,fire:0,hit:0,vy:0,
+ Object.assign(b,{cost:rules.match.cost[b.id],budget:rules.match.budget,respawn:0,gait:null,blink:false,aiFollow:null,hp:600,maxBP:b.id?125:100,guard:0,guardCD:0,fire:0,hit:0,vy:0,
   pending:[],history:[],serial:0,groundSpeed:zero(),airborne:false,recharging:false,
   chainTime:0,hits:0,sum:0,bestHit:0,bestDmg:0,cancels:0,scale:1,downValue:0,
   gauge:0,seed:0,podWait:0,epoch:0,message:0,label:'',vector:zero(),push:zero(),
-  walk:0,strafe:0,velocity:zero(),side:1,think:0,plan:0,jump:0,aiFire:0,prevTip:null,lockBP:0,aiChange:8,aiCharge:0})
+  walk:0,strafe:0,velocity:zero(),side:1,orbitSide:1,opener:true,alert:0,evadeAt:0,chainAt:0,think:0,plan:0,jump:0,aiFire:0,prevTip:null,lockBP:0,aiChange:8,aiCharge:0})
  clearReaction(b);b.energy=b.maxBP
  changeForm(b,b.id?'orbit':'force')
  b.base.visible=b.shadow.visible=true;b.p.set(0,0,z);b.base.rotation.set(0,z>0?Math.PI:0,0);b.pose()
 }
 function start(practice=false){
+ if(study)return
  resetInput();clearFx();audio();beep(210,810,.32);training=practice
  P=bots[pick];E=bots[1-pick];matchAge=combatTime=outro=restartIn=0;time=rules.limit
  countdown=practice?0:3;state=practice?'play':'ready'
@@ -88,7 +89,7 @@ function crescent(b,t,kind){
  for(let n=0;n<2;n++){
   let o=mesh(S,new T.RingGeometry(n?5.18:4.55,5.24,32,1,-1.09,2.18),new T.MeshBasicMaterial({color:n?0xffffff:color,transparent:true,side:T.DoubleSide,depthWrite:false}),pos.x,pos.y,pos.z)
   o.quaternion.setFromUnitVectors(new V(1,0,0),v)
-  const angle=({rise:.1,finish:-.1,dive:-.3,cut:1.08,back:-1.04,spin:1.5,burst:1.3})[kind]||0
+  const angle=({sweep:.72,rise:.1,finish:-.1,dive:-.3,cut:1.08,back:-1.04,spin:1.5,burst:1.3})[kind]||0
   o.rotateX(angle)
   fx.push({o,v:zero(),ttl:.17,life:.17})
  }
@@ -152,13 +153,31 @@ function volleyIntercept(t,origin,target,speed){
  aim.y+=clamp(t.p.y+dy,0,rules.motion.ceiling)-t.p.y
  return aim
 }
+// Thin swept fins with bright leading edges. Visual only, no change to swept sphere tests.
+function discMesh(origin,twin){
+ const pos=[],colors=[]
+ const fin=new T.Color(twin?0xff6033:0xffac34),tip=new T.Color(0xfff7e1)
+ for(const s of [-1,1]){
+  const points=[[0,.24],[.8,.18],[1.65,-.64],[.55,-.24],[0,-.22]]
+  for(const i of [0,1,3,1,2,3,0,3,4]){
+   const [x,y]=points[i]
+   pos.push(s*x,s*y,0)
+   colors.push(...(i<2?tip:fin).toArray())
+  }
+ }
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+ g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+ const o=mesh(S,g,new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true}),...origin.toArray())
+ return o
+}
 function fireBolt(b,t,origin,m,target,tracking,scale=1,slant=0){
  if(tracking&&m===b.spec.moves.link&&t.chainTime&&t.lastHit===b.spec.moves.volley.name)
   target=volleyIntercept(t,origin,target,m.speed)
  const v=target.clone().sub(origin).normalize().applyAxisAngle(axis,slant).multiplyScalar(m.speed)
- const width=m.radius*1.24,o=glow(origin,b.id?cyan:gold,width,width,m.returning?.62:m.radius*6)
+ const width=m.radius*1.24
+ const o=m.returning?discMesh(origin,m===forms.sword.moves.twin):glow(origin,b.id?cyan:gold,width,width,m.radius*6)
  o.lookAt(origin.clone().add(v))
- if(m.returning)o.scale.x=3.1
  const beamRound=['br','split','reflect','burst','link','heavy','pod','volley'].some(k=>b.spec.moves[k]===m)
  const shot={o,v,t,b,m,scale,beamRound,epoch:tracking?t.epoch:-1,left:m.range}
  shots.push(shot)
@@ -183,7 +202,7 @@ function updateShots(dt){
    v.setLength(m.speed)
   }
   o.lookAt(p.clone().add(v))
-  if(m.returning)o.rotateZ(matchAge*19)
+  if(m.returning){o.rotateX(.76);o.rotateZ((a.back?-1:1)*matchAge*19)}
   const step=Math.min(a.left,m.speed*dt)
   p.addScaledVector(v,step/m.speed);a.left-=step
   if(!a.hit&&vulnerable(t)&&swept(prev,p,dest,1.72+m.radius)){
@@ -469,18 +488,74 @@ function boost(b,cmd,f,right){
  beep(240,63,.25);spark(center(b),cyan,6)
  return step?'step':'dash'
 }
-function aiInput(b,t,dt,d){
- if(!b.think){
-  b.think=.45+Math.random()*.6;b.side=Math.random()<.5?1:-1;b.plan=Math.random()
-  b.jump=(t.p.y>5||Math.random()<.19)?.48:0
+// Inspect projectiles in flight, never the opponent's input buffer. A late read can still lose.
+function dangerTo(b,t){
+ let soon=.35,threat=null
+ const here=center(b)
+ for(const a of shots){
+  if(a.t!==b||a.hit||a.back||a.mirror)continue
+  const v=a.v,delta=here.clone().sub(a.o.position)
+  const eta=delta.dot(v)/v.lengthSq()
+  if(!(eta>0&&eta<soon)||eta*a.m.speed>a.left)continue
+  const closest=delta.addScaledVector(v,-eta)
+  if(closest.lengthSq()>(2.03+a.m.radius)**2)continue
+  const facing=t.p.clone().sub(b.p).setY(0).normalize()
+  soon=eta
+  threat={eta,beam:a.beamRound&&-v.dot(facing)>=rules.parry.front*a.m.speed}
  }
- const desired={orbit:26,force:14,sword:9,blast:31,core:23}[b.form]
- let x=b.side*.72,z=d>desired+3?1:d<desired-3?-.8:0,k
+ return threat
+}
+function aiInput(b,t,dt,d){
+ const free=!b.attack&&!b.cast&&!b.guard&&!b.step&&!b.dash&&!b.landing&&!b.pending.length
+ if(!b.think){
+  b.think=.43+Math.random()*.49
+  b.orbitSide=Math.random()<.38?-b.orbitSide:b.orbitSide
+  b.plan=Math.random()
+  if(b.opener&&!b.id){
+   b.opener=false
+   b.aiChange=b.plan<.48?0:3
+  }
+  b.jump=b.energy>38&&(t.p.y>b.p.y+4||b.plan<.12)?.37:0
+ }
+ const desired={orbit:24,force:14,sword:8,blast:30,core:22}[b.form]
+ const wall=b.p.x*b.p.x+b.p.z*b.p.z>38*38
+ if(wall&&(b.p.z*(t.p.x-b.p.x)-b.p.x*(t.p.z-b.p.z))*b.orbitSide>0)b.orbitSide*=-1
+ let x=b.orbitSide*(d>desired+6?.47:.78),z=d>desired+3?1:d<desired-3?-.72:0,k
+ if(wall&&z<0)z=0
  if(b.reaction){
   if(b.reaction==='launch'&&b.hurtAge>=rules.hurt.techAfter&&b.plan>.45)submit(b,'recover',{x,z})
   return {x:0,z:0}
  }
- if(!t.hp||t.down||t.inv>.15){b.aiFollow=null;return {x,z}}
+ // Player charge survives target knockdown, but breaks on the charging pilot's own hit.
+ if(!b.id&&!b.aiChange&&b.spec.charge.j&&!b.aiFollow)b.aiCharge=Math.min(b.spec.charge.j,b.aiCharge+dt)
+ if(!b.id&&!b.aiFollow&&!b.link&&b.form!=='core'&&b.aiCharge>=rules.pack.charge&&free&&t.hp&&
+    (t.down||t.inv>.15||d>17||t.reaction||b.aiFire===0)){
+  b.aiCharge=0;b.aiChange=10;submit(b,'c')
+  return {x,z}
+ }
+ if(b.form==='core'&&!b.recall&&free){
+  const preferred=d<13?'o':d>25?'l':b.plan<.42?'l':'o'
+  const slots=[preferred,'u','o','l']
+  const choice=slots.find(slot=>b.racks.some(r=>r.form===b.spec.slots[slot]&&r.state!=='launch'))
+  if(choice)submit(b,choice,{x,z})
+  return {x,z}
+ }
+ if(b.form==='force'&&!b.link&&!b.aiChange&&b.aiCharge>.8&&d<14&&t.attack&&t.attack.age<t.attack.move.wind&&free&&
+    b.energy>40&&combatTime>b.evadeAt&&t.attack.age>.086){
+  submit(b,'step',{x:b.orbitSide,z:-.35});b.evadeAt=combatTime+1
+  return {x,z}
+ }
+ if(!t.hp||t.down||t.inv>.15){b.aiFollow=null;b.alert=0;return {x,z}}
+ // Keep confirmed combos ahead of defense. A miss cannot trigger a follow-up.
+ if(b.link){
+  const edges=b.spec.links[b.link.key]
+  if(!b.pending.length&&combatTime>=b.chainAt){
+   const e=edges[Math.floor(b.plan*edges.length)]
+   submit(b,e.key,{x:0,z:e.front?1:0})
+   b.chainAt=combatTime+.09
+  }
+  return {x:0,z:0}
+ }
  if(b.aiFollow){
   const next=b.aiFollow
   if(combatTime>=next.at){
@@ -489,26 +564,55 @@ function aiInput(b,t,dt,d){
   }
   return {x:0,z:0}
  }
- if(!b.aiChange&&b.spec.charge.j)b.aiCharge+=dt
- if(b.form==='core'&&!b.recall)k=b.plan<.33?'u':b.plan<.67?'o':'l'
- else if(b.link&&Math.random()<dt*8){
-  const edges=b.spec.links[b.link.key],e=edges[Math.floor(b.plan*edges.length)]
-  k=e.key;z=e.front?1:0;x=0
- }else if(!b.attack&&!b.cast&&!b.aiFire){
-  if(b.id&&b.gauge>=rules.orbit.seed)k='l'
-  else if(b.aiCharge>=b.spec.charge.j){b.aiCharge=0;b.aiChange=b.id?6:10;k='c'}
-  else if(b.spec.slots.o==='parry'&&t.cast&&!b.guardCD&&Math.random()<.28)k='o'
-  else if(b.id&&b.drones.filter(d=>!d.mode).length>=rules.comboShot.count&&b.pools.pod.n>=rules.comboShot.count&&!b.podWait&&redLock(b,t)&&(b.seed||b.plan<.3)){
-   submit(b,'u',{x,z},'volley')
-   return {x,z}
+
+ if(b.id&&!b.aiChange&&b.spec.charge.j)b.aiCharge+=dt
+ // Same release and follow-up windows as manual play.
+ if(b.cast?.key==='arc'&&b.cast.fired&&b.cast.age>b.cast.move.wind+.095&&
+    !b.pending.length&&d<17&&b.energy>18&&b.plan>.3){
+  submit(b,'k',{x:0,z:1})
+  return {x:0,z:1}
+ }
+ if(!free)return {x,z}
+ if(combatTime>=b.evadeAt){
+  const threat=dangerTo(b,t)
+  const lunge=t.attack&&d<12&&t.attack.age<t.attack.move.wind
+  b.alert=threat||lunge?b.alert+dt:0
+  if(b.alert>.092&&b.plan>.16){
+   const guard=threat?.beam&&b.spec.slots.o==='parry'&&!b.guardCD&&
+     (b.energy<28||b.plan>.64)
+   if(guard||b.energy>=boostCost(b,rules.motion.step)+8){
+    b.alert=0;b.evadeAt=combatTime+.87;b.aiFire=.17
+    submit(b,guard?'o':'step',{x:b.orbitSide,z:0})
+    return {x:b.orbitSide,z:0}
+   }
   }
-  else if(b.form==='sword'&&d<15&&b.pools.disc.n&&b.plan>.42)k='u'
-  else if(d<12&&b.form!=='core')k=Math.random()<.24?'i':'k'
-  else if(b.energy>26&&Math.random()<.19)k='step'
-  else if(redLock(b,t))k=Math.random()<.24?'u':!b.aiCharge?'j':null
-  b.aiFire=k?.35+Math.random()*.64:.1
+ }
+ if(b.form==='force'&&b.aiCharge>1.29&&d>9&&d<20&&!wall)return {x,z:-.4}
+ if(b.aiFire)return {x,z,up:b.jump>0}
+ const has=slot=>{
+  const m=b.spec.moves[b.spec.slots[slot]]
+  return !!m&&(!m.pool||b.pools[m.pool].n>0)&&(!m.boost||m.boost<=b.energy)
+ }
+ if(b.id&&b.gauge>=rules.orbit.seed)k='l'
+ else if(b.id&&b.aiCharge>=b.spec.charge.j){b.aiCharge=0;b.aiChange=6;k='c'}
+ else if(d>desired+12&&b.energy>59&&!wall){k='shift';x*=.45;z=1}
+ else if(b.form==='sword'&&d<14&&has('u')&&b.plan>.42)k='u'
+ else if(b.form==='force'&&d>7&&d<18&&has('i')&&b.plan>.39)k='i'
+ else if(b.form==='blast'&&d<10&&has('i'))k='i'
+ else if(d<11&&b.form!=='core'&&b.form!=='blast'&&b.energy>7){
+  k=b.id&&b.plan<.23&&has('i')?'i':'k'
+  if(b.plan>.46){x=0;z=0}
+ }else if(b.id&&b.drones.filter(p=>!p.mode).length>=rules.comboShot.count&&
+    b.pools.pod.n>=rules.comboShot.count&&!b.podWait&&redLock(b,t)&&(b.seed||b.plan<.4)){
+  submit(b,'u',{x,z},'volley')
+  return {x,z}
+ }else if(redLock(b,t)){
+  const choices=b.form==='blast'?['j','u','k','l']:b.form==='sword'?['l','j']:b.id?['j','u']:['j','u','l']
+  if(b.plan<.31)choices.unshift(choices.splice(1,1)[0])
+  k=choices.find(slot=>has(slot)&&!(b.id&&slot==='u'&&b.podWait))
  }
  if(k)submit(b,k,{x,z})
+ b.aiFire=k?.37+Math.random()*.42:.1
  return {x,z,up:b.jump>0}
 }
 function tickTimers(b,dt){

@@ -16,7 +16,7 @@ function robot(id){
  })
  const shadow=ring(S,0,.07,0,1.95,1.95,0x101629)
  shadow.material.transparent=true;shadow.material.opacity=.29
- const tip=group(blades[0],0,0,3.64),muzzle=group(r.Rifle_R,-.73,-1.029,1.393)
+ const tip=group(blades[0],0,0,3.64),muzzle=rifleFlash(r.Rifle_R)
  const joints=[torso,head,...arms,...elbows],previous=joints.map(j=>j.quaternion.clone())
  let lastKind='',spread=0
  // Local +Y of each feather is the long axis, shared with updateDrones().
@@ -39,44 +39,38 @@ function robot(id){
    leaf.position.z-=.581+(.113+.114*(1-open))*i
   }
  }
- function pose({time=0,dt=0,menu=false,move=0,strafe=0,air=false,guard=false,boost=false,fire=0,hit=0,down=0,kind='',phase=0,special=0,side=1}={}){
+ function pose({time=0,dt=0,menu=false,fold=false,move=0,strafe=0,air=false,guard=false,boost=false,fire=0,hit=0,down=0,kind='',phase=0,special=0,side=1}={}){
   if(kind!==lastKind&&kind)joints.forEach((j,i)=>previous[i].copy(j.quaternion))
   lastKind=kind
-  const sin=Math.sin,PI=Math.PI,flap=sin(time*2.25),run=Math.min(1,Math.hypot(move,strafe)),stride=sin(time*12)*run
+  const h=travelPose(b,time,dt,menu,move,strafe,air,boost,kind)
+  const sin=Math.sin,PI=Math.PI,flap=sin(time*2.25),run=h.run,stride=h.beat
   const cut=kind==='cut',back=kind==='back',finish=kind==='finish',thrust=kind==='thrust',
         rise=kind==='rise',spin=kind==='spin',dive=kind==='dive',burst=kind==='burst'
-  const atk=kind?Math.min(1,phase*6,(1-phase)*4.5):0
-  const u=Math.max(0,Math.min(1,(phase-.25)*1.9)),swing=u*u*(3-2*u),arc=(swing-.5)*2
-  const lock=Math.min(1,fire*4),stun=Math.min(1,hit*2),fall=Math.min(1,down*3.7)
-  const target=menu?.982:special||b.cast?.key==='full'?1:boost?.74:guard?.17:air?.39:.054
-  spread=menu||!dt?target:T.MathUtils.lerp(spread,target,1-Math.exp(-dt*9))
+  const {weight:atk,swing}=strikePose(kind?b.attack:null),arc=(swing-.5)*2
+  const cast=menu?null:b.cast
+  const lock=cast?T.MathUtils.smoothstep(cast.age,0,cast.move.wind)*(1-T.MathUtils.smoothstep(cast.age,cast.duration-.17,cast.duration)):0
+  const stun=Math.min(1,hit*2),fall=Math.min(1,down*3.7)
+  const target=menu?(fold?.054:.982):special||b.cast?.key==='full'?1:boost?.74:guard?.17:air?.39:.054
+  spread=menu||!dt||dt>=1?target:T.MathUtils.lerp(spread,target,1-Math.exp(-dt*9))
   r.Rifle_R.visible=!kind&&!guard
   muzzle.visible=r.Rifle_R.visible&&fire>.46
   const turn=phase<.52?phase/.52*.95:.95+(phase-.52)/.48*.05
-  body.position.y=body.userData.rest.y-(air?0:run*.12)-fall*3.05+(menu?.066*flap:0)
-  body.rotation.set(-1.41*fall-.25*stun+(boost?.64:0)+.14*move+.18*atk,0,-strafe*(boost?.45:.18)+stun*.14)
-  torso.rotation.set(-.09*stun+.06*run+(finish?.56*arc:rise?-.45*arc:dive?.68:thrust?.32:0)*atk,
-   (spin?side*PI*2*turn:(cut||back||burst)?(back?-1:1)*arc*1.19*atk:thrust?.31*atk:lock*.21)+.11*stride+(menu?-.024:0),
-   (cut?.24:back?-.27:rise?.31:finish?-.11:0)*atk)
+  body.position.set(-.075*h.roll,body.userData.rest.y-.22*run+.083*h.roll*h.roll-.28*h.sink
+   -.22*atk-.13*guard-2.74*fall+(menu?.066*flap:.015*flap),.19*atk-.09*h.kick)
+  body.rotation.set(-1.41*fall-.25*stun+.37*h.pitch+.13*atk,.11*stride,-.38*h.bank+stun*.14)
+  torso.rotation.set(-.09*stun+.63*h.pitch+.19*h.sink-.12*h.kick+(finish?.56*arc:rise?-.45*arc:dive?.68:thrust?.32:0)*atk,
+   (spin?side*PI*2*turn:(cut||back||burst)?(back?-1:1)*arc*1.19*atk:thrust?.31*atk:lock*.21)-.21*stride+(menu?-.024:0),
+   -.62*h.bank+(cut?.24:back?-.27:rise?.31:finish?-.11:0)*atk)
   head.rotation.set(-body.rotation.x*.48+(menu?.12:0),spin?0:-torso.rotation.y*.67,-torso.rotation.z*.52)
   torso.position.y=torso.userData.rest.y
   pack.rotation.z=0
   for(let j=0;j<2;j++){
    const s=j?1:-1,l=legs[j],k=knees[j],f=feet[j],a=arms[j],e=elbows[j]
-   const lift=(air||boost)?(j?.19:.98):Math.max(0,-stride*s)*.49
-   const bend=Math.max(0,s*stride)*.34
-   l.rotation.set((boost?.41:.03)+stride*.53*s-lift+(j?.29:-.65)*atk+.31*fall+.18*stun,s*.012,s*(.01+.07*run+.08*atk))
-   k.rotation.x=lift*.68+bend+atk*(j?.44:.38)+.08
-   f.rotation.x=(air||boost?.41:0)-.15*bend
-   if(menu){
-    l.rotation.x+=(j?.2:-.14)
-    l.rotation.z+=s*.025
-    k.rotation.x+=j?.04:.1
-    f.rotation.x+=(j?-.15:.08)
-   }
-   let ax=.17*s*stride+(boost?.42:0)+.07*flap,ay=0,az=s*(.027+.021*flap+stun*.43),ex=-.074
+   placeLeg(body,l,k,f,s,h,atk,.79*atk+.24*guard,fall)
+   let ax=-.5*s*stride+.43*h.drive+.18*h.fly+.034*flap,ay=0,
+    az=s*(.08+.021*flap+.15*run+.22*h.drive+.18*h.fly+stun*.43),ex=-.19-.34*run-.11*h.fly
    if(menu){ax+=j?-.12:.31;az+=s*.07;ex-=j?.13:.28}
-   if(!j&&lock){ax-=1.2*lock;ay+=.15*lock;ex-=.17*lock}
+   if(!j&&lock){ax+=(-1.1-ax)*lock+.16*h.kick;ay+=.12*lock;ex+=(-.38-ex)*lock;az*=1-lock}
    if(j&&lock){az+=.42*lock;ex-=.59*lock}
    if(kind&&(!j||burst||spin)){
     const handSide=j?-1:1
@@ -107,10 +101,36 @@ function robot(id){
    const weight=1-T.MathUtils.smoothstep(phase,0,.28)
    joints.forEach((j,i)=>j.quaternion.slerp(previous[i],weight))
   }
+  pointRifle(r,lock,h.kick,cast)
   shadow.position.set(base.position.x,.07,base.position.z)
   shadow.scale.setScalar(Math.max(.36,1-base.position.y*.027))
  }
+ mesh(muzzle,cube,new T.MeshBasicMaterial({color:0x93ffff}),0,0,.16).scale.set(.118,.118,.45)
  const b={base,body,id,legs,arms,pack,pods,shadow,p:base.position,pose,tip,muzzle}
  pose()
  return b
+}
+
+// TUTLE is a hangar study, kept outside bots, cost tables, AI and collision.
+function buildTutle(){
+ const base=group(S),r=makeRig(5,base)
+ const shadow=ring(base,0,.02,0,2.38,2.38,0x182738)
+ shadow.material.transparent=true;shadow.material.opacity=.31
+ let state=0
+ function show(time,dt,open){
+  const breath=Math.sin(1.88*time),look=Math.sin(time*.86)
+  state=T.MathUtils.lerp(state,+open,1-Math.exp(-dt*8))
+  r.Torso.position.y=r.Torso.userData.rest.y+.031*breath-.076*state
+  r.Torso.rotation.x=.025+.018*breath+.088*state
+  r.Helmet.rotation.set(-.046+.037*look-.06*state,.154*look,0)
+  r.Mane.rotation.y=.063*look
+  for(const [sign,key] of [[-1,'R'],[1,'L']]){
+   r['Shoulder_'+key].rotation.set(.016*breath-.085*state,0,sign*(.018+.07*state))
+   r['Elbow_'+key].rotation.x=-.14-.031*breath-.46*state
+   r['Hatch_'+key].rotation.x=-1.98*state
+  }
+  r.BirdHead.rotation.set(.12*Math.sin(time*3.5),.56*Math.sin(time*1.65),.16*look)
+  r.Parrot.rotation.x=.066*Math.sin(time*3.5)
+ }
+ return {base,show}
 }

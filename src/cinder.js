@@ -1,4 +1,4 @@
-// Decode the embedded ART 02 Blender atlas once. Merge material islands per rigid joint.
+// Decode the embedded ART 03 Blender atlas once. Merge material islands per rigid joint.
 function readArmor(encoded){
  const raw=atob(encoded),view=new DataView(Uint8Array.from(raw,c=>c.charCodeAt(0)).buffer)
  const parts=[]
@@ -63,7 +63,7 @@ function armorMesh(entries){
  g.setAttribute('color',new T.Float32BufferAttribute(color,3))
  g.setAttribute('emission',new T.Float32BufferAttribute(emission,1))
  g.setIndex(index)
- g.userData.source='ART 02'
+ g.userData.source='ART 03'
  armorMeshes.set(key,g)
  return g
 }
@@ -193,7 +193,7 @@ function cinderRobot(){
   }
   r.rifle=r.Rifle_R
   if(r.rifle){
-   r.muzzle=group(r.rifle,-.73,-1.029,1.393)
+   r.muzzle=rifleFlash(r.rifle)
    light(r.muzzle,0,0,.102,.114,.127,.431,0xffff9d)
   }
   r.packThrust=[-1,1].map(s=>exhaust(r.Backpack,.285*s,-.216,-.431,form==='sword'?red:cyan))
@@ -296,35 +296,37 @@ function cinderRobot(){
   for(const r of Object.values(forms3d)){
    updateRack(r,menu&&r===rig,time,boost,air,aim,recoil,charge,thrown)
   }
+  const h=travelPose(b,time,dt,menu,move,strafe,air,boost,kind)
   if(!body.visible){
    jet.rotation.x=.78*depart/.18+(boost?.12:0)-.12*hit
-   jet.rotation.z=-strafe*.64
+   jet.rotation.z=-h.x*.65
    jet.scale.setScalar(.99-.29*depart/.18)
    coreFlash.visible=fire>.57
    for(const f of coreJets)f.scale.z=(boost?2.1:1.04)+.12*sin(time*32)
    return
   }
   if(action!==lastAttack){b.prevTip=null;lastAttack=action}
-  const stride=sin(time*12)*Math.min(1,Math.hypot(move,strafe)),pulse=sin(time*2.47)
+  const stride=h.beat,pulse=sin(time*2.47)
   const fall=Math.min(1,down*3.7),stun=Math.min(1,hit*2)
   const sweep=kind==='sweep',spin=kind==='spin',thrust=kind==='thrust'
   const cut=kind==='cut'||kind==='back'||kind==='burst',back=kind==='back'
   const overhead=kind==='finish'||kind==='dive',rise=kind==='rise'
-  const atk=kind?Math.min(1,phase*6,(1-phase)*4.5):0
-  const swing=sweep?smooth(action.age,action.move.wind-.11,action.move.wind+.11):smooth(phase,.21,.71)
+  const {weight:atk,swing}=strikePose(action)
   const arc=(swing*2-1)*(back?-1:1),prep=guard||kind?0:charge
-  const turn=spin?side*PI*2*smooth(phase,0,.8):cut||sweep?arc*.93*atk:0
-  const crouch=sweep?atk*(.3+.36*(1-swing)):prep*.38
-  const run=Math.abs(stride),lock=cast?Math.min(1,cast.age*14,(cast.duration-cast.age)*11):0
+  const turn=spin?side*PI*2*smooth(phase,.02,.84):cut||sweep?arc*1.07*atk:thrust?(.72*swing-.42)*atk:0
+  const crouch=(sweep?atk*(.26+.47*(1-swing)):prep*.52)+.23*atk+.18*aim+.13*guard
+  const run=h.run,lock=cast?smooth(cast.age,0,cast.move.wind)*(1-smooth(cast.age,cast.duration-.17,cast.duration)):0
   const {Pelvis:hip,Torso:torso,Helmet:head}=rig
-  hip.position.y=hip.userData.rest.y+(menu?.042*pulse:0)+.084*run+.072*atk-2.96*fall-crouch-.17*join
-  hip.rotation.set(-1.44*fall-.24*stun+(boost?.43:0)+.109*move+.091*atk,0,-strafe*(boost?.32:.108)+stun*.12)
+  hip.position.set(-.092*h.roll,hip.userData.rest.y+(menu?.042*pulse:.016*pulse)-.24*run+.11*h.roll*h.roll
+   -.29*h.sink-.18*h.drive-2.74*fall-crouch-.17*join,.15*atk-.074*h.kick)
+  hip.rotation.set(-1.44*fall-.24*stun+.31*h.pitch+.09*atk,.11*stride+.21*turn,-.34*h.bank+stun*.12)
   torso.position.y=torso.userData.rest.y+split*1.45+join*2.15
-  torso.rotation.set(-.08*stun+.064*run+.51*crouch+(overhead?.39*arc:rise?-.24*arc:thrust?.32:0)*atk,
-   turn+.086*stride+(menu?.114:0)-prep*.54,(cut?.14:rise?.215:0)*atk)
+  torso.rotation.set(-.09*stun+.69*h.pitch+.24*h.sink+.44*crouch-.12*h.kick+(overhead?.56*arc:rise?-.33*arc:thrust?.35:0)*atk,
+   .79*turn-.24*stride+(menu?.114:0)-prep*.54+.24*lock*(blast?0:1),
+   -.66*h.bank+(cut?.18:rise?.24:sweep?-.32*arc:0)*atk)
   head.rotation.set(-hip.rotation.x*.31-.56*torso.rotation.x+(menu?.096:.017*pulse),spin?0:-torso.rotation.y*.61,-torso.rotation.z*.41)
   rig.Core_Nose.position.z=.45+join*1.5+.142*detach
-  if(blast)rig.Optic_L.rotation.x=.43*aim
+  if(blast)rig.Optic_L.rotation.x=.061*aim
   if(rig.rifle){
    rig.rifle.visible=!kind&&!guard&&(!sword||key==='burst')
    rig.muzzle.visible=rig.rifle.visible&&fire>.64
@@ -340,16 +342,12 @@ function cinderRobot(){
      cast.age-cast.move.wind-index*cast.move.interval<.082
     if(a.salvo.visible)a.salvo.position.set(.143*(index&2?1:-1),.143*(index&4?1:-1),.66)
    }
-   const lift=air||boost?(right?.86:.22):Math.max(0,-stride*s)*.46
-   a.hip.rotation.set(.02+(boost?.41:0)+stride*.51*s-lift+(right?-.55:.23)*atk+.31*fall+.14*stun-(right?1.1:.53)*crouch,
-    s*.013,s*(.012+.048*run+.108*atk+.11*crouch))
-   a.knee.rotation.x=lift*.69+Math.max(0,s*stride)*.32+.29*atk+.054+(right?1.36:.85)*crouch
-   a.foot.rotation.x=(air||boost?.29:0)-.12*run-.31*crouch
-   let ax=.172*s*stride+(boost?.47:0)+.036*pulse,ay=0,az=s*(.024+.021*pulse+stun*.4),ex=-.058
+   placeLeg(hip,a.hip,a.knee,a.foot,s,h,Math.max(atk,prep,aim),.74*atk+.7*prep+.34*aim,fall)
+   let ax=-.48*s*stride+.43*h.drive+.16*h.fly+.02*pulse,ay=0,
+    az=s*(.065+.014*pulse+stun*.4+.14*run+.25*h.drive+.18*h.fly),ex=-.17-.34*run-.17*h.fly
    if(menu){ax+=right?.27:.18;ex-=right?.41:.14;az+=s*.055}
    if(right&&rig.rifle?.visible){
-    ax-=.66*lock;ex-=.26*lock;ay+=.39*lock
-    rig.rifle.rotation.z=.58*lock
+    ax+=(-1.14-ax)*lock+.15*h.kick;ex+=(-.4-ex)*lock;ay+=.07*lock;az*=1-lock
    }
    if(key==='lance'&&right){ax-=lock*(2.56-1.36*smooth(cast.age,0,cast.move.wind));ay+=lock*.28}
    if(key==='reflect'&&!right||key==='twin'||key==='arc'&&right){
@@ -362,7 +360,10 @@ function cinderRobot(){
     ay+=(cut||sweep?.32*arc:spin?s*.63:.13)*atk
     az+=s*(spin?.85:.2)*atk
    }
-   if(prep&&right){ax-=prep*.76;ay-=.8*prep;ex-=.42*prep}
+   if(kind&&!right&&!sword&&!spin){ax+=.54*atk;az+=.32*atk;ex-=.69*atk}
+   if(thrust&&right)ex-=.75*(1-swing)*atk
+   if(prep&&right){ax-=prep*.83;ay-=.68*prep;ex-=.76*prep}
+   if(sweep&&!right){ax-=.92*atk;ex-=.35*atk;ay-=.68*atk}
    if(guard){ax=-1.13+.31*s*sin(time*16);ay=-s*.53;az=-s*.22;ex=-.51}
    arm.rotation.set(ax+stun*.23,ay,az,'YZX')
    elbow.rotation.x=ex
@@ -374,6 +375,7 @@ function cinderRobot(){
     rig.FlameBlade_R.position.x=sweep?-.143:0
     rig.fused.position.x=.143
    }
+   if(right&&rig.rifle?.visible)pointRifle(rig,lock,h.kick,cast)
    if(!edge.visible)continue
    const size=sweep&&right?1+atk*(rules.comboShot.reach-4)/2.36:blast?1.44:1+.48*atk+.44*prep
    edge.scale.set(sweep?1.27:1,sweep?1.19:1,size)
@@ -381,8 +383,10 @@ function cinderRobot(){
     aimEdge(a,-s*(.92+.47*sin(time*18)),.83*s*Math.cos(time*18),s*.37)
    }else if(kind){
     const yaw=sweep?arc*rules.comboShot.halfAngle:cut?arc*.67:spin?s*1.1:0
-    const pitch=overhead?arc*1.06:rise?-arc*1.16:sweep?-.12:thrust?0:-.21
+    const pitch=overhead?arc*1.06:rise?-arc*1.16:sweep?-.76*arc:thrust?0:-.21
     aimEdge(a,yaw,pitch,PI*.5)
+   }else if(prep&&right){
+    aimEdge(a,-.79-1.71*prep,.42-1.27*prep,PI*.5)
    }else if(key==='lance'){
     aimEdge(a,0,-.3,0)
    }else{

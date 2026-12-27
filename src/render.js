@@ -4,13 +4,23 @@ function lens(fov,offsetX=0,offsetY=0){
  C.projectionMatrixInverse.copy(C.projectionMatrix).invert()
 }
 function hangar(dt){
+ if(study){
+  const vertical=C.aspect<=1
+  lens(46,vertical?0:.175,vertical?.19:0)
+  C.position.set(0,4.64,vertical?Math.max(19,10/C.aspect):Math.max(11.7,12.7/C.aspect))
+  C.lookAt(0,3.43,0)
+  tutle.base.rotation.y=turned+.46+.073*Math.sin(age*.68)
+  tutle.show(age,dt,hatches)
+  return
+ }
  const b=bots[pick],vertical=C.aspect<=1
- const dist=vertical?Math.max(20,(b.id?13:10.8)/C.aspect):Math.max(b.id?13.1:11.8,(b.id?18.4:14)/C.aspect)
+ const blast=!b.id&&displayMode===2
+ const dist=vertical?Math.max(20,(b.id?13:10.8)/C.aspect):Math.max(b.id?13.1:blast?13.25:11.8,(b.id?18.4:14)/C.aspect)
  lens(47,vertical?0:b.id?.166:.188,vertical?.188:.003)
  C.position.set(0,2.68,dist);C.lookAt(0,3.85,0)
  b.base.rotation.y=(pick?-.38:-.42)+turned+.115*Math.sin(age*.78)
  b.p.y=.23+.092*Math.sin(age*2.21)
- b.pose({time:age,dt,menu:true,selected:true})
+ b.pose({time:age,dt,menu:true,selected:true,fold:displayMode===1})
 }
 function camera(dt){
  const a=center(P),b=center(E),f=b.clone().sub(a);f.y=0;const dist=f.length();f.normalize()

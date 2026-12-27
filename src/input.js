@@ -167,6 +167,7 @@ onkeydown=e=>{
  if(k==='escape')pause()
  else if($('manual'))return
  else if(state==='menu'&&['a','d'].includes(k))menu(1-pick)
+ else if(k==='enter'&&study)toggleHatches()
  else if(k==='enter'){if(state==='menu'||state==='end')start(false);else if(state==='pause')pause()}
  else press(k,eventTime(e))
 }

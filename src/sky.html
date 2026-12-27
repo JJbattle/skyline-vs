@@ -129,6 +129,13 @@ html,body{overscroll-behavior:none;-webkit-touch-callout:none}
  #loadout{grid-template-columns:1fr;width:12.5em;gap:1px}
  .slot{min-height:clamp(12px,4vh,16px);line-height:1.05;padding-block:0}
 }
+.chooser{gap:.44em}.chooser .pick{width:auto;flex:1;padding:0 .48em;gap:.38em;white-space:nowrap}
+.chooser .pick svg{width:1.52em;height:1.52em}.chooser #study small{font-size:.57em;font-style:normal;bottom:2px}
+@media(max-width:730px){.chooser .pick{padding:0 .31em;gap:.25em}.chooser .pick svg{width:1.21em}}
+#variant{width:auto;min-width:8.2em;border-color:#bbd9ed7a;color:#eefaff}
+#variant:after{content:'↻';color:#81efff;font-size:1.25em}
+@media(max-width:470px){.row.tools{gap:4px}.row.tools .tool{font-size:11px;padding:0 7px;height:30px}.row.tools #variant{min-width:0}.bar .logo{font-size:16px}}
+@media(max-width:374px){.bar .logo{font-size:13px}.row.tools .tool{padding:0 5px}.row.tools #variant:after{display:none}}
 </style></head>
 <body><main id=ui><div class=shade>机体整备中…</div></main>
 <div id=touch><div id=stick><div id=nub></div></div><div id=buttons>

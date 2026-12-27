@@ -51,7 +51,26 @@ function beep(f,end,d=.1,wave='triangle',amp=.09){
 }
 function toggleSound(){soundOn=!soundOn;audio();beep(520,950);$('audio').innerHTML=soundIcon()}
 function soundIcon(){return icon('M3 9h4l5-4v14l-5-4H3z'+(soundOn?'M16 8q4 4 0 8M19 5q7 7 0 14':'M16 9l6 6m-6 0 6-6'))}
-function menu(i=pick){
+let tutle,study=false,hatches=false,displayMode=0
+function cycleDisplay(){
+ const b=bots[pick]
+ displayMode=(displayMode+1)%(pick?2:3)
+ if(!pick){
+  resetGear(b)
+  b.selectVisual(['force','sword','blast'][displayMode])
+ }
+ $('variant').textContent=pick?(displayMode?'预览 · 收翼':'预览 · 展翼'):'预览 · '+['空战','剑战','炮战'][displayMode]
+ beep(350,560,.1)
+}
+function toggleHatches(){
+ hatches=!hatches
+ $('hatches').textContent=hatches?'收起肩甲':'展开肩甲'
+ $('hatches').setAttribute('aria-pressed',String(hatches))
+}
+function menu(i=pick,preview=false){
+ study=preview;hatches=false;displayMode=0
+ if(study&&!tutle)tutle=buildTutle()
+ if(tutle)tutle.base.visible=study
  state='menu';pick=i;turned=0;resetInput();clearFx();touch.style.display='none'
  if(P){
   for(const b of bots){init(b,0);resetGear(b);b.aiChange=0}
@@ -60,19 +79,21 @@ function menu(i=pick){
  training=false;practiceOptions.playerAI=practiceOptions.enemyAI=practiceOptions.debug=false
  matchAge=combatTime=countdown=outro=restartIn=0;time=rules.limit
  releaseLandscape();syncLayout()
- const pi=pilots[i]
- for(const b of bots){b.base.visible=b.shadow.visible=b.id===i;b.p.set(0,0,0);b.base.rotation.y=0;b.pose({menu:true,selected:true,time:age})}
+ bots[0].selectVisual('force')
+ const pi=study?{name:'玄武',code:'TUTLE　 /　 03',colour:'#ffae52',class:'重装试作 · 仅供展示',
+  desc:'厚重甲壳包覆背部，肩甲下藏着一对炮口。肩上的鹦鹉是这位寡言战士的翻译官。',ratings:[]}:pilots[i]
+ for(const b of bots){b.base.visible=b.shadow.visible=!study&&b.id===i;b.p.set(0,0,0);b.base.rotation.y=0;b.pose({menu:true,selected:true,time:age})}
  ui.innerHTML=`<div class=cover style="--accent:${pi.colour}">
  <div class="bar row spread"><div class="logo"><svg viewBox="0 0 64 44" fill="currentColor"><path d="M0 4h60L32 40H20L41 14H10zm12 15h20L22 31z"/></svg><div>晴空交锋<span>SKYLINE VS</span></div></div>
- <div class="row tools"><button class=tool title="音效开关" aria-label="音效开关" id=audio onclick="toggleSound()">${soundIcon()}</button>
+<div class="row tools">${study?'':'<button class=tool id=variant title="切换外观，不改变出击装备" onclick="cycleDisplay()">预览 · '+(pick?'展翼':'空战')+'</button>'}<button class=tool title="音效开关" aria-label="音效开关" id=audio onclick="toggleSound()">${soundIcon()}</button>
  <button class=tool aria-label="操作指南" onclick="manual()">${icon('M3 5q4-2 9 0 5-2 9 0v15q-5-2-9 0-5-2-9 0zM12 5v15')}<span>操作指南</span></button>
  ${location.protocol==='file:'?'':'<a class=tool aria-label="离线下载" href="skyline.zip" download>'+icon('M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5')+'<span>离线下载</span></a>'}</div></div>
  <section class=bio><div class="code kicker">${pi.code}</div><h1>${pi.name}</h1><div class=tag>${pi.class}</div>
- <p>${pi.desc}</p><div class=stats>${['格斗','射击','机动'].map((n,j)=>'<div>'+n+'<b style="--value:'+pi.ratings[j]*20+'%"></b></div>').join('')}</div>
- <div class=chooser>${pilots.map((q,j)=>`<button class="pick ${i===j?'on':''}" style="--paint:${j?'#1397d6':'#ea4b31'}" onclick="audio();beep(410,680);menu(${j})" aria-pressed="${i===j}">${q.symbol}${q.name}<small>0${j+1}</small></button>`).join('')}</div></section>
- <div class="row startrow"><button class=primary id=go onclick="start(false)">开始对战 ${arrow}</button><button class=minorBtn id=practice onclick="start(true)">自由训练</button></div>
+ <p>${pi.desc}</p><div class=stats>${study?'':['格斗','射击','机动'].map((n,j)=>'<div>'+n+'<b style="--value:'+pi.ratings[j]*20+'%"></b></div>').join('')}</div>
+ <div class=chooser>${pilots.map((q,j)=>`<button class="pick ${!study&&i===j?'on':''}" style="--paint:${j?'#1397d6':'#ea4b31'}" onclick="audio();beep(410,680);menu(${j})" aria-pressed="${!study&&i===j}">${q.symbol}${q.name}<small>0${j+1}</small></button>`).join('')}<button id="study" class="pick ${study?'on':''}" style="--paint:#ffad53" aria-pressed="${study}" onclick="menu(pick,true)">${icon('M12 2l4 6 6 1-2 9-8 4-8-4-2-9 6-1zM6 11l6 3 6-3')}玄武<small>预览</small></button></div></section>
+ <div class="row startrow">${study?'<button class=primary id=hatches aria-pressed=false onclick="toggleHatches()">展开肩甲</button><button class=minorBtn id=returnPick onclick="menu()">返回选机</button>':'<button class=primary id=go onclick="start(false)">开始对战 '+arrow+'</button><button class=minorBtn id=practice onclick="start(true)">自由训练</button>'}</div>
  <div class="drag row">${icon('M5 8l-3 4 3 4m14-8 3 4-3 4M2 12h20')}拖动旋转机体</div>
- <div class=map><span class=code>V0.3.6　/　ART 02</span><div class=row>${icon('M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13zM9 9a3 3 0 1 0 6 0 3 3 0 1 0-6 0')}明德书院 · 运动场</div></div></div>`
+ <div class=map><span class=code>V0.3.7　/　ART 03</span><div class=row>${icon('M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13zM9 9a3 3 0 1 0 6 0 3 3 0 1 0-6 0')}明德书院 · 运动场</div></div></div>`
 }
 const surface=R.domElement
 surface.onpointerdown=e=>{if(state==='menu'){dragStart=[e.clientX,turned];surface.setPointerCapture(e.pointerId)}}
@@ -93,7 +114,7 @@ function manual(){
  ['O / 右上','剑战、星环正面弹开光束'],
  ['Esc / 顶部计时器','暂停、查看招式、重选机体']
  ]
- ui.insertAdjacentHTML('beforeend',`<div id=manual class=shade><section class=sheet><div class="row spread sticky"><h2>操作指南</h2><button class=tool aria-label="关闭" onclick="closeGuide()">${closeIcon}</button></div><p>自动锁定对手。180 秒，双方各 6000 COST。赤焰每次扣 2000，星环每次扣 3000，耗尽即败。超时按剩余战力折算。手机横屏战斗，左手推摇杆，右手点招式。竖屏时对局暂停，横过手机继续。</p>${rows.map(([a,b])=>'<div class=line><b>'+a+'</b><span>'+b+'</span></div>').join('')}<h3>跨区蓄力</h3><p>按住射击，滑入格斗或任一括号区域即可出招。离开再进入可重复输入，松开时释放已蓄满的招式。绿锁无追踪，红锁有追踪，青色提示可续招。拖动射击或格斗按钮，圆心进入括号上半部出特格，下半部出特射。进入括号立即提交，拖到推进键可高速推进。越界后可沿弧滑动，松手归位。特格区、拖动键和右上对应武装同时亮金表示已选中，冷却仍看读数。空槽无招式。训练设置中可开启指令记录，查看出招结果。</p><h3>赤焰 · 三态换装</h3><p>射击蓄满 2 秒松开，分离为核心。左侧任一区召回空战，右上召回剑战，右下召回炮战。首次投送需 1 秒，之后从停放点飞回。炮战点格斗发射双弹，长按蓄满可照射。剑战按住 U 或从格斗拖到左下，投镖定身，断界蓄满后松开。拼刀时松开蓄满的射击可花 30 BP 分离反击。</p><h3>星环 · 游击</h3><p>射击蓄满 1.5 秒释放连结光束。格斗拖入左下停留连续部署浮游单元，摇杆回中时随射击联动，有方向时自主追射。按住 J 再按 U，或从射击拖到左下，消耗 5 枚浮游弹连射，射击蓄满后松手。常态接连结光束，星燃接彩虹大炮。星燃每轮自动瞬身一次。50 秒后右下开启 5 秒星燃。格斗命中接前格，推进中前格可双刺。</p><h3>倒地与起身</h3><p>倒地值达 5 强制倒地，无法受身。起身保护中可以移动，主动出招会立即结束保护。</p><button class=primary onclick="closeGuide()">知道了</button></section></div>`)
+ ui.insertAdjacentHTML('beforeend',`<div id=manual class=shade><section class=sheet><div class="row spread sticky"><h2>操作指南</h2><button class=tool aria-label="关闭" onclick="closeGuide()">${closeIcon}</button></div><p>自动锁定对手。180 秒，双方各 6000 COST。赤焰每次扣 2000，星环每次扣 3000，耗尽即败。超时按剩余战力折算。手机横屏战斗，左手推摇杆，右手点招式。竖屏时对局暂停，横过手机继续。</p>${rows.map(([a,b])=>'<div class=line><b>'+a+'</b><span>'+b+'</span></div>').join('')}<h3>跨区蓄力</h3><p>按住射击，滑入格斗或任一括号区域即可出招。离开再进入可重复输入，松开时释放已蓄满的招式。绿锁无追踪，红锁有追踪，青色提示可续招。拖动射击或格斗按钮，圆心进入括号上半部出特格，下半部出特射。进入括号立即提交，拖到推进键可高速推进。越界后可沿弧滑动，松手归位。特格区、拖动键和右上对应武装同时亮金表示已选中，冷却仍看读数。空槽无招式。训练设置中可开启指令记录，查看出招结果。</p><h3>赤焰 · 三态换装</h3><p>选机页点击预览切换外观。赤焰以空战出击。空战特格Ⅰ投出回旋刃后，立即再按格斗可接突刺。单独投镖不会前冲。射击蓄满 2 秒松开，分离为核心。左侧任一区召回空战，右上召回剑战，右下召回炮战。首次投送需 1 秒，之后从停放点飞回。炮战点格斗发射双弹，长按蓄满可照射。剑战按住 U 或从格斗拖到左下，投镖定身，断界蓄满后松开。拼刀时松开蓄满的射击可花 30 BP 分离反击。</p><h3>星环 · 游击</h3><p>射击蓄满 1.5 秒释放连结光束。格斗拖入左下停留连续部署浮游单元，摇杆回中时随射击联动，有方向时自主追射。按住 J 再按 U，或从射击拖到左下，消耗 5 枚浮游弹连射，射击蓄满后松手。常态接连结光束，星燃接彩虹大炮。星燃每轮自动瞬身一次。50 秒后右下开启 5 秒星燃。格斗命中接前格，推进中前格可双刺。</p><h3>倒地与起身</h3><p>倒地值达 5 强制倒地，无法受身。起身保护中可以移动，主动出招会立即结束保护。</p><button class=primary onclick="closeGuide()">知道了</button></section></div>`)
 }
 function closeGuide(){$('manual')?.remove()}
 // Role changes apply together so neither side gets a free action when switching.
@@ -244,11 +265,12 @@ function drawHud(){
  else if(training&&matchAge<.78)message='自由训练'
  else if(P.down)message=P.reaction==='rising'?'起身':P.forced?'强制倒地':'击倒'
  txt('callout',message)
- const follow=!!P.link&&!E.down&&!E.inv&&E.hp>0
+ const pursuit=P.cast?.key==='arc'&&P.cast.fired&&!!matchEdge(P,P.cast,{k:'k'})
+ const follow=!!(P.link||pursuit)&&!E.down&&!E.inv&&E.hp>0
  $('lock').classList.toggle('follow',follow)
  touch.querySelector('[data-k=k]').classList.toggle('follow',follow)
- const cue=follow?P.spec.links[P.link.key].map(e=>(e.front?'前+':'')+slotLabels[e.key]).join(' / ')+' · 续招':''
- const score=E.chainTime>0?`<b>${E.hits}</b> HIT<small>${E.sum} 伤害　${E.lastHit}</small>${cue?`<em>${cue}</em>`:''}`:''
+ const cue=follow&&pursuit?'格斗 · 接突刺':follow?P.spec.links[P.link.key].map(e=>(e.front?'前+':'')+slotLabels[e.key]).join(' / ')+' · 续招':''
+ const score=(E.chainTime>0?`<b>${E.hits}</b> HIT<small>${E.sum} 伤害　${E.lastHit}</small>`:'')+(cue?`<em>${cue}</em>`:'')
  if(score!==lastCombo){$('feedback').innerHTML=lastCombo=score}
  $('impact').style.opacity=Math.min(.6,P.hit*3)
 }
@@ -261,7 +283,9 @@ function modal(paused){
  <div class="row tools"><button class=primary onclick="${paused?'pause()':'start(false)'}">${paused?'继续':'再战一局'}</button>${paused?'<button class=minorBtn onclick="manual()">操作指南</button>':''}<button class=minorBtn onclick="menu()">重选机体</button></div>
  </section></div>`
 }
-function pause(){if(state==='settings'){closeSettings();return}
+function pause(){
+ if(study&&state==='menu'&&!$('manual')){menu();return}
+ if(state==='settings'){closeSettings();return}
  if($('manual')){closeGuide();return}
  if(state==='play'||state==='ready'){state='pause';modal(true)}
  else if(state==='pause'){state=countdown?'ready':'play';audio();hud();drawHud();camera(0)}

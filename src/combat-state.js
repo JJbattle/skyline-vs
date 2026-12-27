@@ -147,7 +147,7 @@ function submit(b,k,{x=0,z=0}={},source='ai'){
  b.pending.push(cmd)
 }
 function matchEdge(b,a,{k,z}){
- return b.spec.links[a.key]?.find(e=>e.key===k&&(!e.front||z>=.42))
+ return b.spec.links[a.key]?.find(e=>e.key===k&&(!e.front||z>=.42)&&(!e.afterRelease||a.fired&&a.age-a.move.wind<=e.window))
 }
 function edgeTime(a,e){
  const start=e.hit?a.lastHit:a.fired?a.move.wind:undefined

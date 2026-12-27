@@ -47,6 +47,33 @@ def mobile_checks(page):
     def tick(n):
         evaluate("n=>{for(let i=0;i<n;i++)simulate(.01);drawHud()}", n)
 
+    for w,h in [(844,390),(375,812),(320,568)]:
+        page.set_viewport_size({'width':w,'height':h})
+        page.wait_for_function('Math.abs(C.aspect-innerWidth/innerHeight)<.01')
+        evaluate("menu(0)")
+        assert evaluate("""()=>{const v=$('variant'),a=v.getBoundingClientRect(),b=document.querySelector('.logo').getBoundingClientRect()
+          return v.scrollWidth<=v.clientWidth+1&&a.left>=b.right&&a.right<innerWidth}""")
+        page.tap('#variant')
+        page.tap('#variant')
+        assert evaluate("displayMode===2&&pick===0")
+        page.tap('#study')
+        assert evaluate("study&&tutle.base.visible&&!$('go')&&!$('practice')&&!P&&bots.every(b=>!b.base.visible)")
+        page.tap('#hatches')
+        assert evaluate("hatches&&$('hatches').getAttribute('aria-pressed')==='true'")
+        send('Start',{'id':1,'x':.64*w,'y':.38*h})
+        send('Move',{'id':1,'x':.85*w,'y':.38*h})
+        send('End')
+        assert evaluate("Math.abs(turned)>.4&&study")
+        page.tap('#returnPick')
+        assert evaluate("!study&&!tutle.base.visible&&!displayMode&&$('go')!==null")
+    page.set_viewport_size({'width':844,'height':390})
+    page.wait_for_function('Math.abs(C.aspect-innerWidth/innerHeight)<.01')
+    page.tap('#variant')
+    page.tap('#practice')
+    assert evaluate("P.form==='force'&&P.racks[0].state==='mounted'&&!tutle.base.visible")
+    page.tap('#leave')
+    print('Hangar touch, weapon preview, shoulder hinges, rotation and clean sortie passed',flush=True)
+
     # Read the rendered disc independently from the game's proposed drag coordinates.
     def face(sel):
         return evaluate("""sel=>{
@@ -204,6 +231,19 @@ def mobile_checks(page):
                     melee_focus(src,None)
                     assert evaluate(commands)==before+[action],(pilot,src,key,slow,evaluate('P.history'))
                     assert evaluate('!holds.size&&!document.querySelector("#touch .held,#buttons .focus")')
+    for src in [j,k]:
+        evaluate("()=>{pick=0;start(true);P.p.z=7;E.p.z=-7}")
+        send('Start',point(src))
+        send('Move',point('#zone-i'))
+        send('End')
+        tick(14)
+        assert evaluate("P.cast?.key==='arc'&&P.cast.fired===1&&!P.attack&&$('feedback').textContent.includes('接突刺')")
+        send('Start',point(k))
+        send('End')
+        tick(2)
+        assert evaluate("P.attack?.key==='front'&&P.attack.route==='cancel'&&P.energy<100")
+        assert evaluate(commands)==['i','k']
+    print('Touch disc release followed by separate melee tap passed from both buttons',flush=True)
     evaluate("delete document.elementFromPoint")
     print('40 touch routes passed with DOM hit testing disabled: both pilots and primaries, 5 targets, fast and slow',flush=True)
 

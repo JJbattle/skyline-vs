@@ -45,12 +45,37 @@
    P.base.traverseVisible(o=>{
     if(o.material!==armorMaterial)return
     const g=o.geometry,n=g.attributes.position.count
-    check(g.userData.source==='ART 02'&&g.index.count%3===0,'网格来源及索引')
+    check(g.userData.source==='ART 03'&&g.index.count%3===0,'网格来源及索引')
     for(const a of ['normal','color','emission'])check(g.attributes[a].count===n,a)
     check(g.index.array.every(i=>i<n),'顶点越界')
     tris+=g.index.count/3
    })
    check(tris>11500&&tris<20000,'外甲面数 '+tris)
+  }
+  for(const id of [0,1]){
+   pick=id;start(true)
+   const ankle=part('Foot_R'),knee=part('Knee_R')
+   const q=new T.Quaternion()
+   P.base.rotation.y=0
+   for(const [x,z] of [[1,0],[-1,0],[0,1],[0,-1]]){
+    P.groundSpeed.set(x,0,z).multiplyScalar(P.spec.move)
+    P.gait=null
+    let lifted=0
+    for(let i=0;i<60;i++){
+     P.pose({dt:1/60,time:i/60})
+     const y=ankle.getWorldPosition(new V()).y
+     lifted=Math.max(lifted,y)
+     check(y>.61&&y<1.68,'足踝高度 '+y)
+     check(Number.isFinite(knee.getWorldQuaternion(q).w),'膝关节')
+    }
+    check(lifted>1.14,'抬脚')
+   }
+   P.groundSpeed.setScalar(0)
+   const move=P.spec.moves.br
+   P.cast={key:'br',move,age:move.wind,duration:move.wind+move.recovery}
+   P.pose({dt:1/60,time:2,fire:1})
+   check(part('Muzzle')===P.muzzle,'枪口')
+   check(P.muzzle.getWorldDirection(new V()).z>.99,'枪管方向')
   }
   fresh();render();mounted('force','Wing_R');verifyArmor()
   const [wing,blade,gun]=P.racks

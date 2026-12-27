@@ -82,13 +82,14 @@ function rot([x,y,z],[a=0,b=0,c=0]){
   }
   return parts
  }
- // ART 02 supplies the rigid body. The flight core and hand weapons use the original action axes.
+ // The Blender atlas supplies the rigid body. The flight core and hand weapons use the original action axes.
  const orbit=mode===4,red=scarlet,blue=blueShell,gold=amber,black=25
  const refs={}
  for(const [name,parent,p,entries] of armorJoints[mode]){
   const part=refs[name]=joint(name,refs[parent],p)
   part.entries=entries
  }
+ if(mode===5)return parts
  const {Torso:torso,Backpack:pack}=refs
  // A strip of changing width follows a panel surface; it never needs an alpha texture.
  function ribbon(c,pts,z,depth=()=>0){
@@ -121,10 +122,10 @@ function rot([x,y,z],[a=0,b=0,c=0]){
    const hand=refs['Wrist_'+lr],elbow=refs['Elbow_'+lr]
    if((air||orbit)&&s<0){
     link('Rifle',hand,1.22,2.483,.46)
-    at([1.223,2.513,.484],[.751,0,.58],()=>{
+    at([1.223,2.513,.484],[-.22,0,0],()=>{
      box(K,0,.03,-.226,.132,.221,.45)
      box(black,0,-.517,0,.32,1.477,.416)
-     box(steel,0,-1.397,0,.207,.668,.246)
+     box(steel,0,-1.397,0,.237,.79,.258)
      box(K,0,-1.742,0,.257,.321,.278)
      box(S,0,-1.875,0,.27,.066,.286)
      box(black,0,-1.927,0,.201,.067,.206)

@@ -10,6 +10,35 @@
  const tick=(n=1)=>{for(let i=0;i<n;i++)simulate(.01)}
  const key=(k,x=0,z=0)=>{queue(k,{x,z});tick()}
  soundOn=false
+ test('Force disc needs a new melee command after release',()=>{
+  fresh();P.p.set(0,0,7);E.p.set(0,0,-7)
+  key('i');tick(38)
+  check(!P.attack&&!P.cast&&P.p.z===7&&P.energy===100,'automatic pursuit')
+  fresh();key('i');key('k');tick(13)
+  check(P.cast?.key==='arc'&&!P.attack,'pre-release')
+  fresh();P.p.set(0,0,8);E.p.set(0,0,-8)
+  key('i');tick(12);key('k',1,-1)
+  check(P.attack?.key==='front'&&P.attack.route==='cancel'&&P.attack.scale===rules.action.cancelScale&&P.energy<100,'manual thrust')
+  check(P.pools.disc.n===0&&shots.some(a=>a.m===forms.force.moves.arc),'lost projectile')
+  tick(26);check(P.attack?.connected,'thrust missed')
+  fresh();key('i');tick(39);key('k')
+  check(P.attack?.key==='n1','ordinary melee after recovery')
+ })
+ test('AI reacts to closing rounds, retains reserve and ignores misses',()=>{
+  const danger=(side,bp,plan)=>{
+   fresh();P.p.set(0,0,10);E.p.set(0,0,-10)
+   E.think=3;E.plan=plan;E.aiFire=1;E.energy=bp
+   fireBolt(P,E,center(P).add(new V(side,0,0)),forms.force.moves.br,center(E).add(new V(side,0,0)),false)
+   aiInput(E,P,.05,20);check(!E.pending.length,'instant read')
+   aiInput(E,P,.05,20);return E.pending[0]
+  }
+  check(!danger(7,60,.5),'off target')
+  check(danger(0,10,.4)?.k==='o','low BP guard')
+  E.pending.length=0;E.guardCD=1;E.evadeAt=0;E.alert=.1;aiInput(E,P,.01,20)
+  check(!E.pending.length,'BP reserve')
+  check(danger(0,60,.4)?.k==='step','lateral step')
+  check(danger(0,60,.8)?.k==='o','frontal guard')
+ })
  test('green start / locked controls',()=>{
   start(false);press('j');release('j')
   check(state==='ready'&&countdown===3&&!P.pending.length&&!redLock(P,E)&&!redLock(E,P),'premature input')

@@ -67,6 +67,7 @@ const forms={
   },
   links:{
    br:[cancel('u','reflect'),cancel('l','split')],
+   arc:[{...cancel('k','front'),afterRelease:true}],
    n1:[branch('k','n2')],side:[branch('k','n2')],back:[branch('k','n2')],
    front:[branch('k','n2')],n2:[branch('k','n3')]
   }
