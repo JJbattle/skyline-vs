@@ -46,8 +46,12 @@ body{margin:0;background:#09192d;color:var(--w);font:700 16px Arial,"Microsoft Y
 .arc use{pointer-events:none;fill:var(--tint);opacity:.85}
 .arc text{pointer-events:none;font:bold 19px system-ui;fill:white;paint-order:stroke;stroke:#0a132c;stroke-width:2px;text-anchor:middle}
 .arc.right text{transform:scaleX(-1) translateX(-104px)}
+#buttons button.held.melee-target{background:radial-gradient(circle at 48% 35%,#fff8bf,#ffca43 73%);border-color:#fff9c4;color:#30200b;text-shadow:none;box-shadow:0 0 0 2px #603809,0 0 14px #ffc638}
+#buttons button.held.melee-target:after{--y:#703400}
 .arc .focus{stroke:#ffef88;stroke-width:8;fill:#ffe155}
 #buttons .slot-key.focus{outline:3px solid #ffef88;outline-offset:4px;box-shadow:0 0 16px #ffdb46}
+#slot-i.focus,#slot-o.focus{color:#fff9db;background:linear-gradient(95deg,#915009,#402504);border-color:#ffe679;box-shadow:inset 0 0 0 2px #ffdf69,0 0 7px #ffb51c66;opacity:1}
+#loadout .slot.focus b{color:#ffef88}
 .slot.focus{color:#ffef88;box-shadow:inset 0 0 0 1px #ffef88}
 #loadout{position:absolute;right:var(--x);top:calc(max(2.7vh,env(safe-area-inset-top)) + clamp(59px,5vw,76px));font-size:clamp(11px,1.04vw,17px);width:13em;display:grid;gap:3px}
 .slot{display:flex;align-items:center;gap:.45em;padding:.26em .55em;background:linear-gradient(90deg,#081732a6,#091a32eb);border-right:3px solid var(--tone);position:relative}

@@ -2,6 +2,10 @@
 
 **按版本查阅**。旧版结果仅证明当时的测试范围。当前差异和复核入口见 [索引](docs/INDEX.md)。
 
+## v0.3.6 · 特格拖动反馈（2026-12-27）
+
+基于 658b7b1，Windows、Node Playwright、Chrome 无头 SwiftShader。release.py 重建网页与 ZIP，验包通过。运行 node tests/offline.cjs。因 Python Playwright 缺失且本地 HTTP 访问受限，另通过临时 Node Playwright 桥接执行 tests/check.py 的页面检查，直接加载 file 页面。41 组战斗、90 组姿态、8 种横屏尺寸、40 条触控路径、训练及再战通过。新增特格联动、空槽、滑出与取消检查。另在 844×390 使用浏览器触控事件核对五种形态、两个起点和两个特格共 20 种组合，截图复核星环格挡倒计时。未验收 HTTP 和手机真机。
+
 ## v0.3.5 · 踏入和挥空（2026-12-20）
 
 基于 e9ad418，Windows、Node 24、Playwright、Chrome 无头 SwiftShader，844×390 横屏。运行 release.py，ZIP 完整性、内页逐字节一致和指南内容通过。运行 node tests/offline.cjs，41 组战斗检查、90 组赤焰姿态采样通过。覆盖连按、限距、追击、续段、拼刀、固定费用、取消、AI 对局和换装。浏览器触控事件验证两机远距连按和零 BP 贴身挥砍，另通过丢触点、格挡、蓄力收尾和再出击检查。

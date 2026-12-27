@@ -5,15 +5,24 @@ const buttons=$('buttons')
 const slots=[...buttons.querySelectorAll('[data-hit]')]
 function highlightTargets(){
  const active=new Set()
- for(const h of holds.values())if(h.target&&!h.chord&&h.candidate!==h.k)active.add(h.candidate)
+ for(const h of holds.values()){
+  if(!h.target)continue
+  const k=h.candidate,melee=k==='i'||k==='o'
+  // A mapped slot stays identifiable even while its weapon is cooling down.
+  const selected=!h.chord&&!h.blocked&&k!==h.k&&(!melee||!!P.spec.moves[P.spec.slots[k]])
+  h.face.classList.toggle('melee-target',melee&&selected)
+  if(selected)active.add(k)
+ }
  for(const el of buttons.querySelectorAll('[data-zone],[data-hit]')){
-  el.classList.toggle('focus',active.has(el.dataset.zone||el.dataset.hit))
+  const k=el.dataset.zone||el.dataset.hit,on=active.has(k)
+  el.classList.toggle('focus',on)
+  if(el.dataset.zone)$('slot-'+k)?.classList.toggle('focus',on)
  }
 }
 function returnButton(h){
  if(!h.target)return
  h.target.classList.remove('dragging')
- h.face.classList.remove('held')
+ h.face.classList.remove('held','melee-target')
  h.face.style.removeProperty('transform')
  h.face.style.removeProperty('--charge')
  highlightTargets()

@@ -147,6 +147,14 @@ def mobile_checks(page):
         {'i':"P.cast?.key==='arc'",'u':"P.cast?.key==='reflect'",'o':"P.recall?.form==='sword'",'l':"P.cast?.key==='split'"},
         {'i':"P.attack?.key==='cross'&&P.energy===110",'u':"P.pools.pod.n===9&&P.drones.some(d=>d.mode==='standby')",
          'o':"P.guard>0&&!P.cast&&!P.attack",'l':"P.seed>4.9&&P.gauge===0"}]
+    def melee_focus(src, key):
+        assert evaluate("""([sel,key])=>{
+          const face=document.querySelector(sel)
+          const has=(s,c)=>!!document.querySelector(s)?.classList.contains(c)
+          return face.classList.contains('melee-target')===!!key &&
+            ['i','o'].every(k=>has('#zone-'+k,'focus')===(key===k) &&
+              has('#slot-'+k,'focus')===(key===k))
+        }""",[src,key]), (src,key)
     for pilot in [0,1]:
         for src in [j,k]:
             for key in ['i','u','o','l','space']:
@@ -179,6 +187,8 @@ def mobile_checks(page):
                     assert hypot(pos['x']-home['x'],pos['y']-home['y'])>10
                     assert point(other)==stationary and targets==fixed()
                     assert evaluate("sel=>document.querySelector(sel).classList.contains('focus')",target)
+                    if key in ('i','o'):
+                        melee_focus(src,key)
                     # Must already be in history before release or an extra dwell tick.
                     entry=evaluate(last)
                     assert evaluate(commands)==before+[action],(pilot,src,key,slow,evaluate('P.history'))
@@ -191,6 +201,7 @@ def mobile_checks(page):
                     send('End')
                     tick(1)
                     check_home(src)
+                    melee_focus(src,None)
                     assert evaluate(commands)==before+[action],(pilot,src,key,slow,evaluate('P.history'))
                     assert evaluate('!holds.size&&!document.querySelector("#touch .held,#buttons .focus")')
     evaluate("delete document.elementFromPoint")
@@ -264,6 +275,7 @@ def mobile_checks(page):
     send('Start',point(j))
     for zone in ['i','o']:
         send('Move',point('#zone-'+zone))
+        melee_focus(j,'i' if zone=='i' else None)
         page.wait_for_timeout(70)
         tick(1)
         assert evaluate("chargeLevel('j')>0&&[...holds.values()][0].k==='j'")
@@ -278,6 +290,16 @@ def mobile_checks(page):
     tick(1)
     assert evaluate("!P.spec.slots.h&&!holds.size&&!P.history.some(h=>h.k==='h')"), evaluate('P.history')
     print('Held shot across both melee arcs, release suppression and no chord assist passed',flush=True)
+
+    # On a mapped target the face, arc and weapon row update before the next frame.
+    evaluate("()=>{pick=1;start(true)}")
+    send('Start',point(k))
+    for zone in ['i','o','l','o']:
+        send('Move',point('#zone-'+zone))
+        melee_focus(k,zone if zone!='l' else None)
+    send('Cancel')
+    melee_focus(k,None)
+    print('Special melee face, arc and HUD selection passed',flush=True)
 
     # Delayed delivery must preserve the physical gap on either side of the chord threshold.
     for gap, expected in [(0.044, ['j', 'k']), (0.130, ['j', 'k'])]:
