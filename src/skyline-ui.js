@@ -62,6 +62,10 @@ function cycleDisplay(){
  $('variant').textContent=pick?(displayMode?'预览 · 收翼':'预览 · 展翼'):'预览 · '+['空战','剑战','炮战'][displayMode]
  beep(350,560,.1)
 }
+function toggleDetail(){
+ tutle.detail=!tutle.detail
+ $('detail').textContent=tutle.detail?'全身视角':'肩部特写'
+}
 function toggleHatches(){
  hatches=!hatches
  $('hatches').textContent=hatches?'收起肩甲':'展开肩甲'
@@ -70,7 +74,10 @@ function toggleHatches(){
 function menu(i=pick,preview=false){
  study=preview;hatches=false;displayMode=0
  if(study&&!tutle)tutle=buildTutle()
- if(tutle)tutle.base.visible=study
+ if(tutle){
+  tutle.base.visible=study
+  tutle.detail=false;tutle.zoom=0
+ }
  state='menu';pick=i;turned=0;resetInput();clearFx();touch.style.display='none'
  if(P){
   for(const b of bots){init(b,0);resetGear(b);b.aiChange=0}
@@ -85,7 +92,7 @@ function menu(i=pick,preview=false){
  for(const b of bots){b.base.visible=b.shadow.visible=!study&&b.id===i;b.p.set(0,0,0);b.base.rotation.y=0;b.pose({menu:true,selected:true,time:age})}
  ui.innerHTML=`<div class=cover style="--accent:${pi.colour}">
  <div class="bar row spread"><div class="logo"><svg viewBox="0 0 64 44" fill="currentColor"><path d="M0 4h60L32 40H20L41 14H10zm12 15h20L22 31z"/></svg><div>晴空交锋<span>SKYLINE VS</span></div></div>
-<div class="row tools">${study?'':'<button class=tool id=variant title="切换外观，不改变出击装备" onclick="cycleDisplay()">预览 · '+(pick?'展翼':'空战')+'</button>'}<button class=tool title="音效开关" aria-label="音效开关" id=audio onclick="toggleSound()">${soundIcon()}</button>
+<div class="row tools">${study?'<button class=tool id=detail onclick="toggleDetail()">肩部特写</button>':'<button class=tool id=variant title="切换外观，不改变出击装备" onclick="cycleDisplay()">预览 · '+(pick?'展翼':'空战')+'</button>'}<button class=tool title="音效开关" aria-label="音效开关" id=audio onclick="toggleSound()">${soundIcon()}</button>
  <button class=tool aria-label="操作指南" onclick="manual()">${icon('M3 5q4-2 9 0 5-2 9 0v15q-5-2-9 0-5-2-9 0zM12 5v15')}<span>操作指南</span></button>
  ${location.protocol==='file:'?'':'<a class=tool aria-label="离线下载" href="skyline.zip" download>'+icon('M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5')+'<span>离线下载</span></a>'}</div></div>
  <section class=bio><div class="code kicker">${pi.code}</div><h1>${pi.name}</h1><div class=tag>${pi.class}</div>
@@ -94,6 +101,16 @@ function menu(i=pick,preview=false){
  <div class="row startrow">${study?'<button class=primary id=hatches aria-pressed=false onclick="toggleHatches()">展开肩甲</button><button class=minorBtn id=returnPick onclick="menu()">返回选机</button>':'<button class=primary id=go onclick="start(false)">开始对战 '+arrow+'</button><button class=minorBtn id=practice onclick="start(true)">自由训练</button>'}</div>
  <div class="drag row">${icon('M5 8l-3 4 3 4m14-8 3 4-3 4M2 12h20')}拖动旋转机体</div>
  <div class=map><span class=code>V0.3.7　/　ART 03</span><div class=row>${icon('M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13zM9 9a3 3 0 1 0 6 0 3 3 0 1 0-6 0')}明德书院 · 运动场</div></div></div>`
+ if(study){
+  frameShoulders()
+  // Let the focused button activate normally instead of toggling the hatches.
+  $('detail').onkeydown=e=>{
+   if(e.key==='Enter'||e.key===' '){
+    e.stopPropagation()
+    if(e.repeat)e.preventDefault()
+   }
+  }
+ }
 }
 const surface=R.domElement
 surface.onpointerdown=e=>{if(state==='menu'){dragStart=[e.clientX,turned];surface.setPointerCapture(e.pointerId)}}

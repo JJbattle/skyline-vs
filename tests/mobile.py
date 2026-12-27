@@ -62,7 +62,7 @@ def mobile_checks(page):
     def tick(n):
         evaluate("n=>{for(let i=0;i<n;i++)simulate(.01);drawHud()}", n)
 
-    for w,h in [(844,390),(375,812),(320,568)]:
+    for w,h in [(844,390),(568,320),(375,812),(320,568)]:
         page.set_viewport_size({'width':w,'height':h})
         page.wait_for_function('Math.abs(C.aspect-innerWidth/innerHeight)<.01')
         evaluate("menu(0)")
@@ -73,13 +73,37 @@ def mobile_checks(page):
         assert evaluate("displayMode===2&&pick===0")
         page.tap('#study')
         assert evaluate("study&&tutle.base.visible&&!$('go')&&!$('practice')&&!P&&bots.every(b=>!b.base.visible)")
+        assert evaluate('''()=>{
+          const btn=$('detail'),r=btn.getBoundingClientRect()
+          return r.left>=document.querySelector('.logo').getBoundingClientRect().right &&
+            r.right<innerWidth&&btn.scrollWidth<=btn.clientWidth+1&&!tutle.detail
+        }''')
+        page.wait_for_function("C.fov===46&&C.position.z>11")
+        full_distance=evaluate("C.position.z")
+        page.tap('#detail')
+        page.wait_for_function("tutle.zoom>.98")
+        assert evaluate("tutle.detail&&!hatches&&$('detail').textContent==='全身视角'")
+        assert evaluate("C.position.z")<full_distance*.85
+        assert evaluate('''()=>{
+          const u=document.querySelector('.bio').getBoundingClientRect()
+          const p=tutle.base.getObjectByName('BirdHead').getWorldPosition(new V()).project(C)
+          const x=innerWidth*(1+p.x)/2,y=innerHeight*(1-p.y)/2
+          return x>0&&x<innerWidth&&y>0&&y<innerHeight&&(x>u.right||y<u.top)
+        }''')
         page.tap('#hatches')
         assert evaluate("hatches&&$('hatches').getAttribute('aria-pressed')==='true'")
         send('Start',{'id':1,'x':.64*w,'y':.38*h})
         send('Move',{'id':1,'x':.85*w,'y':.38*h})
         send('End')
-        assert evaluate("Math.abs(turned)>.4&&study")
+        assert evaluate("Math.abs(turned)>.4&&study&&tutle.detail&&hatches")
+        angle=evaluate("turned")
+        page.tap('#detail')
+        page.wait_for_function("tutle.zoom<.02")
+        assert evaluate("!tutle.detail&&hatches&&$('detail').textContent==='肩部特写'")
+        assert evaluate("turned")==angle and abs(evaluate("C.position.z")-full_distance)<.2
+        page.tap('#detail')
         page.tap('#returnPick')
+        assert evaluate("!tutle.detail&&!tutle.zoom&&!$('detail')&&bots.length===2")
         assert evaluate("!study&&!tutle.base.visible&&!displayMode&&$('go')!==null")
     page.set_viewport_size({'width':844,'height':390})
     page.wait_for_function('Math.abs(C.aspect-innerWidth/innerHeight)<.01')
@@ -87,7 +111,7 @@ def mobile_checks(page):
     page.tap('#practice')
     assert evaluate("P.form==='force'&&P.racks[0].state==='mounted'&&!tutle.base.visible")
     page.tap('#leave')
-    print('Hangar touch, weapon preview, shoulder hinges, rotation and clean sortie passed',flush=True)
+    print('Hangar touch, weapon preview, shoulder close-up, hinges, rotation and clean sortie passed',flush=True)
 
     # Read the rendered disc independently from the game's proposed drag coordinates.
     def face(sel):

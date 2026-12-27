@@ -3,12 +3,26 @@ function lens(fov,offsetX=0,offsetY=0){
  C.fov=fov;C.updateProjectionMatrix();C.projectionMatrix.elements[8]=-offsetX*2;C.projectionMatrix.elements[9]=-offsetY*2
  C.projectionMatrixInverse.copy(C.projectionMatrix).invert()
 }
+const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)')
+// Measure only on entry or resize. Allow room for the open hatches throughout a turn.
+function frameShoulders(){
+ if(!study)return
+ const left=document.querySelector('.bio').getBoundingClientRect().right
+ const right=document.querySelector('.bar').getBoundingClientRect().right
+ tutle.offset=(left+right)/(2*innerWidth)-.5
+ tutle.distance=Math.max(6.25,6.5*innerHeight/Math.max(1,right-left))
+}
+window.addEventListener('resize',frameShoulders)
 function hangar(dt){
  if(study){
   const vertical=C.aspect<=1
-  lens(46,vertical?0:.175,vertical?.19:0)
-  C.position.set(0,4.64,vertical?Math.max(19,10/C.aspect):Math.max(11.7,12.7/C.aspect))
-  C.lookAt(0,3.43,0)
+  const full=vertical?Math.max(19,10/C.aspect):Math.max(11.7,12.7/C.aspect)
+  const close=vertical?Math.max(10,7/C.aspect):tutle.distance
+  const target=+tutle.detail
+  const z=tutle.zoom=reduceMotion.matches?target:T.MathUtils.damp(tutle.zoom,target,12,dt)
+  lens(46,vertical?0:T.MathUtils.lerp(.175,tutle.offset,z),vertical?.19:.04*z)
+  C.position.set(0,4.64+2*z,T.MathUtils.lerp(full,close,z))
+  C.lookAt(0,3.43+1.94*z,0)
   tutle.base.rotation.y=turned+.46+.073*Math.sin(age*.68)
   tutle.show(age,dt,hatches)
   return
