@@ -108,6 +108,30 @@
    check(part('Muzzle')===P.muzzle,'枪口')
    check(P.muzzle.getWorldDirection(new V()).z>.99,'枪管方向')
   }
+  // Measure in chassis space: lock-on rotates the whole rig during travel.
+  // Check both crossing and excessive spread, from takeoff through touchdown.
+  let flights=0
+  for(const form of ['force','sword','blast','orbit'])for(const hz of [30,60]){
+   for(const key of ['step','shift'])for(const x of [-1,1]){
+    pick=Number(form==='orbit');start(true)
+    if(P.form!==form)changeForm(P,form)
+    P.p.set(0,7,18);P.airborne=true;E.p.set(0,0,-18)
+    const dt=1/hz,left=part('Foot_L'),right=part('Foot_R')
+    const local=foot=>P.base.worldToLocal(foot.getWorldPosition(new V()))
+    drawBattle(dt)
+    submit(P,key,{x})
+    let active=false
+    for(let i=0;i<hz;i++){
+     for(let t=dt;t>1e-7;t-=1/90)simulate(Math.min(t,1/90))
+     drawBattle(dt)
+     if(P.airborne&&(P.step||P.dash))active=true
+     const gap=local(left).x-local(right).x
+     check(gap>1.5&&gap<2.6,'空中侧移踝距 '+[form,hz,key,x,i,gap])
+    }
+    check(active&&!P.airborne&&!P.step&&!P.dash,'侧移着陆 '+[form,key])
+    flights++
+   }
+  }
   fresh();render();mounted('force','Wing_R');verifyArmor()
   const [wing,blade,gun]=P.racks
   const pelvis=part('Pelvis').position.y,force=part('Wing_R'),base=P.p.clone(),centerBefore=center(P)
@@ -201,7 +225,7 @@
   tick(165);render();mounted('force','Wing_L')
   check(P.base.visible&&P.inv>0,'再出击')
 
-  return poses+' pose samples / Cinder forms, Orbit wings, volley, return, guard and reset passed'
+  return poses+' pose samples / '+flights+' lateral flights / Cinder forms, Orbit wings, volley, return, guard and reset passed'
  }finally{menu(0)}
 }
 

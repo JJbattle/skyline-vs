@@ -52,7 +52,10 @@ function placeLeg(pelvis,hip,knee,foot,s,h,weight,stance,fall){
  const lift=plant?0:Math.sin(Math.PI*u)**2
  const stride=slide*h.span*(1-h.fly)*(1-h.drive)
  const trail=h.drive*(s>0?1.28:.4)+h.fly*(s>0?.78:-.58)
- const x=s*(1.01+.13*weight+.07*h.run)+h.x*(stride-trail)
+ // Keep the fore/aft stagger, but share its mean lateral offset. Applying
+ // different sideways trails to the boots crosses them on a leftward dash.
+ const sideTrail=.84*h.drive+.1*h.fly
+ const x=s*(1.01+.13*weight+.07*h.run)+h.x*(stride-sideTrail)
  const y=.682+lift*h.run*.69+(s<0?.72:.22)*h.fly+h.drive*(s<0?.38:.12)
  const z=h.z*(stride-trail)+s*(.13+.09*h.run)-s*stance+.14*h.fly
  inv.copy(pelvis.quaternion).invert()
