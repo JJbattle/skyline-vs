@@ -8,7 +8,7 @@ modules = ['engine', 'campus', 'armor', 'motion', 'cinder-geometry', 'cinder', '
 js = '\n;\n'.join(read(m+'.js') for m in modules)
 lib = '/*'+read('license')+'*/\n'+read('three.js')+'\n'
 html = read('sky.html').replace('/*LIB*/',lib).replace('/*GAME*/',js)
-(root/'index.html').write_text(html,encoding='utf-8')
+(root/'index.html').write_bytes(html.replace('\n','\r\n').encode('utf-8'))
 with ZipFile(root/'skyline.zip','w',ZIP_DEFLATED) as z:
     z.write(root/'index.html','晴空交锋.html')
     notes = (root/'README.md').read_text(encoding='utf-8')

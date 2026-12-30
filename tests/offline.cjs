@@ -18,6 +18,17 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('assert')
  // Step combat deterministically while leaving the real touch clock running.
  await p.evaluate(()=>{window.requestAnimationFrame=()=>0;soundOn=false;pick=0;start(true)})
  await p.waitForTimeout(300)
+ const checkReady=async label=>{
+  const result=await p.evaluate(()=>{
+   drawHud()
+   const rows=[...document.querySelectorAll('.slot[data-charge=full]')]
+   return [rows.map(r=>r.querySelector('span').textContent).join(' · '),
+    $('lock').lastElementChild.dataset.ready||'',
+    rows.every(r=>r.scrollWidth<=r.clientWidth+1&&r.querySelector('strong').textContent&&
+     getComputedStyle(r.querySelector('span'),':after').content.includes('已满'))]
+  })
+  assert.deepStrictEqual(result,[label,label?label+' 已满':'',true])
+ }
  const drag=async zone=>{
   await ev('Start','[data-k=k]');await ev('Move','#zone-'+zone);await ev('End');await tick(3)
  }
@@ -34,10 +45,10 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('assert')
  assert(await p.evaluate(()=>grapple?.b===P))
  await tap('k');await tick(46);await tap('j')
  assert(await p.evaluate(()=>grapple.count===2&&P.pools.gun.n===6))
- await ev('Start','[data-k=j]');await p.waitForTimeout(1850);await tick(185);await ev('End');await tick(1)
+ await ev('Start','[data-k=j]');await p.waitForTimeout(1850);await tick(185);await checkReady('终结');await ev('End');await tick(1)
  assert(await p.evaluate(()=>!grapple&&E.forced&&E.lastHit==='日冕终结'))
  await p.evaluate(()=>start(true))
- await ev('Start','[data-k=j]');await p.waitForTimeout(1850);await ev('End');await tick(100)
+ await ev('Start','[data-k=j]');await p.waitForTimeout(1850);await checkReady('日冕');await ev('End');await tick(100)
  assert(await p.evaluate(()=>P.cast?.key==='sun'&&E.hits>6))
  await p.tap('#leave');await p.locator('.pick').nth(1).tap();await p.tap('#rival');await p.tap('#practice')
  assert(await p.evaluate(()=>P.id===1&&E.id===2))
@@ -117,14 +128,44 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('assert')
  await ev('End');await tick(3)
  assert(await home())
  assert(await p.evaluate(()=>P.guard>0&&!P.history.some(x=>x.type==='command'&&x.k==='c')))
+ await checkReady('')
  console.log('shoot return, lost end and next shot OK')
+ // Drag one finger into sword U. Keep the shot partially charged, then
+ // complete both clocks. Only move the timestamps after real touch events.
+ for(const [width,height] of [[568,320],[844,390]]){
+  await p.setViewportSize({width,height})
+  await p.evaluate(()=>{pick=0;start(true);changeForm(P,'sword');drawHud()})
+  await ev('Start',shot);await ev('Move','#zone-u')
+  assert(await p.evaluate(()=>{
+   const h=[...holds.values()][0]
+   if(h.zone!=='u'||h.swordAt==null)return false
+   h.start=performance.now()-1200;h.swordAt=h.start+300
+   drawHud()
+   const row=$('slot-j')
+   return row.dataset.charge==='building'&&parseFloat(row.style.getPropertyValue('--progress'))>=60&&
+    $('weapon-j').textContent==='分离'&&$('ammo-j').textContent==='60/60'&&!$('reload').textContent
+  }))
+  await checkReady('断界')
+  await p.evaluate(()=>{for(const h of holds.values())h.start-=1000})
+  await checkReady('分离 · 断界')
+  await ev('Cancel');await p.waitForFunction(()=>!holds.size,null,{polling:10})
+  await checkReady('')
+  assert(await p.evaluate(()=>!document.querySelector('.slot[data-charge]')&&$('weapon-u').textContent===P.spec.moves.twin.name))
+  await p.evaluate(()=>{start(true);changeForm(P,'blast')})
+  await p.keyboard.down('j');await p.keyboard.down('k')
+  await p.evaluate(()=>{for(const h of holds.values())h.start-=2100})
+  await checkReady('分离 · 照射')
+  await p.keyboard.up('k');await checkReady('分离')
+  await p.keyboard.up('j');await checkReady('')
+ }
+ console.log('Weapon charges, dual readiness, independent release and cancel OK')
  await p.evaluate(()=>{pick=0;start(true)})
- await ev('Start','[data-k=j]');await p.waitForTimeout(2050);await ev('End');await tick(160)
+ await ev('Start','[data-k=j]');await p.waitForTimeout(2050);await checkReady('分离');await ev('End');await tick(160)
  assert.equal(await p.evaluate(()=>P.form),'core')
  await ev('Start','[data-k=k]');await ev('Move','#zone-o');await ev('End');await tick(170)
  assert.equal(await p.evaluate(()=>P.form),'sword')
  await p.evaluate(()=>{E.p.set(0,0,-5);P.p.set(0,0,5);E.hp=600})
- await ev('Start','[data-k=k]');await ev('Move','#zone-u');await tick(73);await p.waitForTimeout(750);await ev('End');await tick(35)
+ await ev('Start','[data-k=k]');await ev('Move','#zone-u');await tick(73);await p.waitForTimeout(750);await checkReady('断界');await ev('End');await tick(35)
  console.log(await p.evaluate(()=>[P.attack?.key,E.reaction,P.form,E.sum]))
  assert(await p.evaluate(()=>P.attack?.key==='sweep'&&E.reaction==='bound'))
  await tick(20);assert(await p.evaluate(()=>E.forced))
@@ -136,7 +177,7 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('assert')
  for(const seed of [false,true]){
   await p.evaluate(seed=>{pick=1;start(true);if(seed)P.gauge=50},seed)
   if(seed){await ev('Start','[data-k=k]');await ev('Move','#zone-l');await ev('End');await tick(3)}
-  await ev('Start','[data-k=j]');await ev('Move','#zone-u');await tick(151);await p.waitForTimeout(1510);await ev('End');await tick(3)
+  await ev('Start','[data-k=j]');await ev('Move','#zone-u');await tick(151);await p.waitForTimeout(1510);await checkReady(seed?'彩虹炮':'连结');await ev('End');await tick(3)
   assert.equal(await p.evaluate(()=>P.cast?.key),seed?'full':'link')
   await tick(85);console.log(await p.evaluate(()=>[E.hits,E.sum,E.lastHit]));assert(await p.evaluate(()=>E.forced))
  }

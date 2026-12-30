@@ -59,6 +59,16 @@ body{margin:0;background:#09192d;color:var(--w);font:700 16px Arial,"Microsoft Y
 .slot strong{margin-left:auto;font-style:italic}
 .slot i{position:absolute;bottom:0;right:0;background:var(--tone);height:2px}
 .slot.empty{opacity:.62}
+/* Charge grows from the left. The thin ammo track stays anchored on the right. */
+.slot[data-charge]{opacity:1;color:white;font-weight:800;white-space:nowrap;
+ background:linear-gradient(90deg,#60fff5 var(--progress),transparent 0) top/100% 2px no-repeat,
+ linear-gradient(90deg,#076879 var(--progress),#071a31 0)}
+.slot[data-charge=full]{text-shadow:none;background:#ffda55;color:#101e36;border-color:#fff6ba;box-shadow:0 0 7px #ffbc42b0}
+.slot[data-charge=full] b{color:inherit}
+.slot[data-charge=full] span:after{content:"已满";margin-left:.32em}
+.slot[data-charge=full] i{background:#8a5600}
+#lock small[data-ready]:after{content:attr(data-ready);display:inline-block;margin:-3px -8px -3px 6px;padding:3px 6px;border-radius:3px;background:#ffda55;color:#101e36;font-weight:900;font-size:max(12px,1em);text-shadow:none}
+#reload:empty{display:none}
 #reload{margin-top:3px;color:#b0e3ff}
 #callout.intro{top:35%;font:italic 1000 clamp(40px,8vw,92px) Arial;letter-spacing:.05em;color:#fff59d}
 @media(max-height:550px),(max-width:650px){#loadout{top:calc(max(2.7vh,env(safe-area-inset-top)) + 43px);font-size:10px;gap:2px;width:12.5em}.slot{padding:.15em .42em}}

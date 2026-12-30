@@ -141,7 +141,7 @@ function manual(){
  ['击飞后点按推进','消耗推进受身。普通倒地可提早起身'],
  ['Shift / 双击推进','高速推进、取消动作或脱离拼刀'],
  ['双点方向','垫步并切断已有追踪'],
- ['J / 射击','点按主射，蓄满后松开释放'],
+ ['J / 射击','点按主射，武装行变金显示已满后松开释放'],
  ['K / 格斗','命中后续按，可加方向派生'],
  ['U / L','拖入左下 / 右下，特殊射击 Ⅰ / Ⅱ'],
  ['I / O','拖入左上 / 右上，特殊格斗 Ⅰ / Ⅱ'],
@@ -254,7 +254,7 @@ function drawLoadout(){
   panel.dataset.form=P.form
   panel.innerHTML=Object.keys(slotLabels).filter(k=>P.spec.slots[k]).map(k=>{
    const m=P.spec.moves[P.spec.slots[k]],tone=k==='k'||k==='i'||k==='o'?'#ffb284':'#6efbf1'
-   return `<div class=slot id="slot-${k}" style="--tone:${tone}"><b>${slotLabels[k]}</b>${m.name}<strong id="ammo-${k}"></strong><i></i></div>`
+   return `<div class=slot id="slot-${k}" style="--tone:${tone}"><b>${slotLabels[k]}</b><span id="weapon-${k}">${m.name}</span><strong id="ammo-${k}"></strong><i></i></div>`
   }).join('')
   highlightTargets()
  }
@@ -268,14 +268,32 @@ function drawLoadout(){
   const fill=$('fill-'+k)
   if(fill)hudAttr(fill,'y',((k==='i'||k==='o')?171:300)-165*progress)
  }
- let charges=[]
- if(P.form==='sword')charges.push('断界 '+Math.floor(100*Math.max(0,...[...holds.values()].map(h=>swordCharge(h))))+'%')
- for(const k of ['j','k']){
-  const pct=Math.floor(chargeLevel(k)*100)
-  touch.querySelector('[data-k='+k+']').style.setProperty('--charge',pct+'%')
-  if(P.spec.charge[k])charges.push((k==='j'?(P.id===2?'日冕':P.id?(P.seed?'彩虹炮':'连结'):'分离'):'照射')+' '+pct+'%')
+ // A drag can charge both its original button and sword U.
+ let sweep=0,ready=''
+ if(P.form==='sword')for(const h of holds.values())if(!h.blocked)sweep=Math.max(sweep,swordCharge(h))
+ for(const k of ['j','k','u']){
+  const row=$('slot-'+k),pct=Math.floor(100*(k==='u'?sweep:chargeLevel(k)))
+  if(k!=='u')touch.querySelector('[data-k='+k+']').style.setProperty('--charge',pct+'%')
+  if(!row)continue
+  // Keep tap labels steady. The rings still track the entire hold.
+  if(pct<5||grapple?.t===P){
+   if(row.hasAttribute('data-charge')){
+    row.removeAttribute('data-charge')
+    row.style.removeProperty('--progress')
+    txt('weapon-'+k,P.spec.moves[P.spec.slots[k]].name)
+   }
+   continue
+  }
+  const name=k==='u'?'断界':k==='k'?'照射':P.id===2?(grapple?'终结':'日冕'):P.id?(P.seed?'彩虹炮':'连结'):'分离'
+  txt('weapon-'+k,name)
+  hudAttr(row,'data-charge',pct===100?'full':'building')
+  if(row.style.getPropertyValue('--progress')!==pct+'%')row.style.setProperty('--progress',pct+'%')
+  if(pct===100)ready+=(ready?' · ':'')+name
  }
- txt('reload',P.recall?forms[P.recall.form].name+'装备接近中':charges.join('　'))
+ const tag=$('lock').lastElementChild
+ if(ready)hudAttr(tag,'data-ready',ready+' 已满')
+ else if(tag.hasAttribute('data-ready'))tag.removeAttribute('data-ready')
+ txt('reload',P.recall?forms[P.recall.form].name+'装备接近中':'')
 }
 function drawHud(){
  for(const [i,b] of [P,E].entries()){txt('cost'+i,training?'':b.budget+' COST');txt('hp'+i,b.hp);$('bar'+i).style.width=$('lag'+i).style.width=b.hp/6+'%'}

@@ -58,7 +58,15 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('assert')
  }
  const pad=await p.locator('[data-k=space]').boundingBox()
  const boost={id:5,x:pad.x+pad.width/2,y:pad.y+pad.height/2}
- const twice=async()=>{for(let i=0;i<2;i++){await touch('Start',boost);await touch('End')}}
+ // SwiftShader may take longer than the double-tap window to dispatch a
+ // single event. Keep the physical timestamps independent of render speed.
+ const twice=async gap=>{
+  const start=Date.now()/1000
+  for(const dt of [0,gap]){
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[boost],timestamp:start+dt})
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[],timestamp:start+dt+.04})
+  }
+ }
  const snapshot=async label=>{
   const size=await p.evaluate(()=>{
    campusFrame(age,P.p);R.render(S,C)
@@ -74,7 +82,7 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('assert')
  assert(await p.evaluate(()=>$('feedback').textContent.includes('可被反击')&&!$('lock').classList.contains('follow')))
  await meet()
  const wide=await snapshot('contact')
- await twice();await tick(68)
+ await twice(.15);await tick(68)
  const close=await snapshot('close')
  assert(close.every((d,i)=>d<wide[i]*.8),'camera did not move closer')
  assert(await p.evaluate(()=>clash?.intro>.31&&!holds.size&&!P.pending.length&&$('callout').textContent.includes('拼刀')))
@@ -83,7 +91,10 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('assert')
  await p.keyboard.press('Escape');await tick(32)
  assert(await p.evaluate(()=>!clash.intro&&!clash.age&&$('callout').textContent.includes('可操作')))
  await snapshot('ready')
- await twice();await tick(1)
+ await twice(.32);await tick(1)
+ assert(await p.evaluate(()=>clash&&!P.pending.length),'late taps must not escape')
+ await p.waitForTimeout(650)
+ await twice(.15);await tick(1)
  assert(await p.evaluate(()=>!clash&&P.reaction==='recoil'&&P.hp===600&&E.hp===600),'escape')
  await p.evaluate(()=>{for(let i=0;i<40;i++){simulate(.01);drawBattle(.01)}})
  assert(await p.evaluate(()=>!contactLight.visible&&clashZoom<.1&&$('lock').style.visibility==='visible'))
