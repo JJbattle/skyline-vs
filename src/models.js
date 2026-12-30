@@ -39,7 +39,7 @@ function robot(id){
    leaf.position.z-=.581+(.113+.114*(1-open))*i
   }
  }
- function pose({time=0,dt=0,menu=false,fold=false,move=0,strafe=0,air=false,guard=false,boost=false,fire=0,hit=0,down=0,kind='',phase=0,special=0,side=1}={}){
+ function pose({time=0,dt=0,braced=false,menu=false,fold=false,move=0,strafe=0,air=false,guard=false,boost=false,fire=0,hit=0,down=0,kind='',phase=0,special=0,side=1}={}){
   if(kind!==lastKind&&kind)joints.forEach((j,i)=>previous[i].copy(j.quaternion))
   lastKind=kind
   const h=travelPose(b,time,dt,menu,move,strafe,air,boost,kind)
@@ -82,13 +82,14 @@ function robot(id){
    }else if(j&&kind){az+=s*.44*atk;ax+=.52*atk;ex-=.36*atk}
    if(guard){ax=-1.16;ex=-1.04;ay=-s*.57;az=-s*.24}
    else if(kind&&j){az+=atk*.5;ax-=.64*atk}
+   if(braced&&kind&&!j){ax=-.53;ay=.19;az=-.13;ex=-.84}
    a.rotation.set(ax+stun*.21,ay,az,'YZX')
    e.rotation.x=ex
    const blade=blades[j]
    blade.visible=!!kind&&(!j||spin||burst||back)
    blade.rotation.x=1.57+(thrust?-.37:-.09)
    blade.scale.z=.2+.82*atk
-   blade.rotation.y=0
+   blade.rotation.y=blade.rotation.z=0
    if(guard){
     blade.visible=true;blade.scale.z=1.18
     a.rotation.x+=Math.sin(time*17+j*Math.PI)*.5
@@ -111,9 +112,9 @@ function robot(id){
  return b
 }
 
-// TUTLE is a hangar study, kept outside bots, cost tables, AI and collision.
+// The hangar and either side of the duel share one lazily constructed rig.
 function buildTutle(){
- const base=group(S),r=makeRig(5,base)
+ const base=group(S),body=group(base),r=makeRig(5,body)
  const shadow=ring(base,0,.02,0,2.38,2.38,0x182738)
  shadow.material.transparent=true;shadow.material.opacity=.31
  let state=0
@@ -132,5 +133,61 @@ function buildTutle(){
   r.BirdHead.rotation.set(.12*Math.sin(time*3.5),.56*Math.sin(time*1.65),.16*look)
   r.Parrot.rotation.x=.066*Math.sin(time*3.5)
  }
- return {base,show}
+ base.visible=false
+ const b={id:2,base,body,shadow,p:base.position,show,pose,resetVisual,brace}
+ function brace(point){
+  // Rotate the arm as one bent chain in shoulder-parent space. Do not
+  // stretch the forearm, move the chassis or use this as a hit volume.
+  const arm=r.Shoulder_R,fore=r.Elbow_R,wrist=r.Wrist_R
+  fore.rotation.x=-.54
+  const goal=arm.parent.worldToLocal(point.clone()).sub(arm.position).normalize()
+  const reach=arm.parent.worldToLocal(wrist.getWorldPosition(zero())).sub(arm.position).normalize()
+  arm.quaternion.premultiply(new T.Quaternion().setFromUnitVectors(reach,goal))
+  const fist=wrist.getWorldPosition(zero())
+  const out=fist.clone().sub(arm.getWorldPosition(zero())).normalize()
+  point.copy(fist).addScaledVector(out,.26)
+ }
+ function resetVisual(){
+  state=0;shadow.position.y=.02;r.Torso.rotation.y=r.Mane.rotation.x=0
+  r.Pelvis.position.copy(r.Pelvis.userData.rest);r.Pelvis.rotation.set(0,0,0)
+  for(const side of ['L','R'])for(const joint of ['Hip','Knee','Foot'])r[joint+'_'+side].rotation.set(0,0,0)
+  show(0,0,false)
+ }
+ function pose({time=0,dt=0,move=0,strafe=0,air=false,boost=false,hit=0,down=0,guard=false,kind=''}={}){
+  const h=travelPose(b,time,dt,false,move,strafe,air,boost,kind)
+  const {weight:w,swing}=strikePose(b.attack)
+  const ram=kind==='thrust'?w:0,slam=kind==='dive'?w:0,elbow=kind==='rise'?w:0
+  const twist=w*(2*swing-1)*(elbow?-.68:.58)
+  const holding=grapple?.b===b,grip=holding||b.attack?.key==='grab'
+  const firing=b.cast?.key==='gun',beam=b.cast?.key==='sun'
+  show(time,dt,!!b.cast&&!firing&&!beam)
+  if(grip)r.Helmet.rotation.x+=.23
+  if(beam)r.Torso.rotation.x-=.12
+  const pelvis=r.Pelvis
+  pelvis.position.y=pelvis.userData.rest.y-.18*h.run-.25*h.sink-.27*guard-.23*ram-1.59*down
+  pelvis.rotation.set(.48*h.pitch-.18*hit-1.38*down,.17*twist,-.48*h.bank)
+  r.Torso.rotation.x+=.49*h.pitch+.36*guard-.17*h.kick+.72*ram+.45*slam*(2*swing-1)-.22*elbow
+  r.Torso.rotation.y=twist-.13*h.beat
+  r.Helmet.rotation.x+=.23*ram-.24*h.pitch
+  r.Mane.rotation.x=-.28*h.drive+.15*hit
+  r.BirdHead.rotation.y*=1-state
+  for(const [sign,key] of [[-1,'R'],[1,'L']]){
+   const arm=r['Shoulder_'+key],fore=r['Elbow_'+key]
+   arm.rotation.x+=sign*.38*h.beat-.65*guard+.38*ram-.23*state
+   arm.rotation.y=sign*(.66*guard+.19*ram)
+   fore.rotation.x-=.48*guard
+   if(kind==='cut'&&sign<0)arm.rotation.x-=w*(.29+1.05*swing)
+   if(sign>0)arm.rotation.x-=elbow*(.38+1.52*swing)
+   arm.rotation.x-=slam*(2.23-1.56*swing)
+   if(grip||beam||firing&&sign<0){
+    const jab=holding&&grapple.action&&sign<0?h.kick:0
+    arm.rotation.x=grip?-.97+.22*ram-.54*jab:beam?.24:-1.04-.12*h.kick
+    arm.rotation.y=sign*(grip?.51:beam?-.4:.12)
+    fore.rotation.x=grip?-.45+.3*jab:beam?-.58:-.12
+   }
+   placeLeg(pelvis,r['Hip_'+key],r['Knee_'+key],r['Foot_'+key],sign,h,w,.45*w,down,.389)
+  }
+  shadow.position.y=.02-base.position.y
+ }
+ return b
 }

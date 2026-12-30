@@ -65,6 +65,7 @@ body{margin:0;background:#09192d;color:var(--w);font:700 16px Arial,"Microsoft Y
 body.mobile #keys{display:none}body.mobile #meters{bottom:max(2.5vh,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);font-size:11px;width:clamp(153px,24vw,240px);padding:5px 8px}body.mobile #move{font-size:12px}body.mobile #meters .minor{font-size:11px}
 @media(max-height:550px),(max-width:650px){.health{gap:6px}.life{padding:4px 8px 6px}.life .row{gap:4px}.life .code{font-size:10px}#pause{min-width:48px;padding:4px 5px;gap:3px}#pause svg{width:10px}.track{height:6px;margin-top:1px}#feedback{top:18%}#keys span{padding:2px 6px;font-size:11px}#lock small{font-size:10px}#meters{font-size:11px;padding:5px 9px}.minor{font-size:11px}}
 @media(max-aspect-ratio:1/1){#touch,#hud{--pad:clamp(34px,12.3vw,68px);--floor:max(3vh,env(safe-area-inset-bottom))}body.mobile #meters{bottom:calc(max(3vh,env(safe-area-inset-bottom)) + clamp(142px,46vw,240px));width:52vw}#feedback{top:14%}#keys{display:none}.life .code{display:none}#lock small{font-size:11px}}
+#feedback em.risk{color:#ffbd64;border-left-color:currentColor}
 #feedback em{display:block;width:max-content;margin-top:5px;background:#102139ed;border-left:3px solid var(--c);padding:4px 7px;color:var(--c);font:800 clamp(11px,1vw,16px) system-ui}
 #lock.follow{color:var(--c)}
 #buttons [data-k=k].follow{box-shadow:0 0 0 3px var(--c),0 0 16px #60f8edaa;background:#086366}
@@ -132,11 +133,18 @@ html,body{overscroll-behavior:none;-webkit-touch-callout:none}
 .chooser{gap:.44em}.chooser .pick{width:auto;flex:1;padding:0 .48em;gap:.38em;white-space:nowrap}
 .chooser .pick svg{width:1.52em;height:1.52em}.chooser #study small{font-size:.57em;font-style:normal;bottom:2px}
 @media(max-width:730px){.chooser .pick{padding:0 .31em;gap:.25em}.chooser .pick svg{width:1.21em}}
+.options{position:absolute;right:var(--x);top:calc(var(--top) + 58px);display:flex;gap:6px}
+.options .tool{width:auto;padding:0 12px;color:#ffdf98}
+@media(max-width:760px),(max-height:500px){.options{top:calc(var(--top) + 42px)}.options .tool{height:31px;padding:0 8px;font-size:12px}}
 #detail{width:auto;min-width:6em;border-color:#ffcd76aa;color:#ffdf98}
 #variant{width:auto;min-width:8.2em;border-color:#bbd9ed7a;color:#eefaff}
 #variant:after{content:'↻';color:#81efff;font-size:1.25em}
 @media(max-width:470px){.row.tools{gap:4px}.row.tools .tool{font-size:11px;padding:0 7px;height:30px}.row.tools #variant{min-width:0}.bar .logo{font-size:16px}}
 @media(max-width:374px){.bar .logo{font-size:13px}.row.tools .tool{padding:0 5px}.row.tools #variant:after{display:none}}
+#hud.duel #loadout,#hud.duel #meters,#hud.duel #feedback{visibility:hidden}
+#hud.duel #callout.grip{top:14%;font-size:clamp(11px,1.72vw,21px);white-space:nowrap}
+#hud #callout.grip{top:15%;font-size:clamp(12px,1.8vw,22px);color:#fff3cd;background:#0a2033e8;letter-spacing:.02em;padding:.35em .8em .55em;clip-path:polygon(4% 0,100% 0,96% 100%,0 100%)}
+#callout.grip:after{content:'';position:absolute;bottom:0;left:0;width:var(--time);height:3px;background:#ffbc55}
 </style></head>
 <body><main id=ui><div class=shade>机体整备中…</div></main>
 <div id=touch><div id=stick><div id=nub></div></div><div id=buttons>

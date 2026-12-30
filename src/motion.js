@@ -44,7 +44,7 @@ function travelPose(b,time,dt,menu,move,strafe,air,boost,attack){
 // in pelvis space toward each ankle and cancel the rotations at the sole.
 const legWork={axis:new V(),pole:new V(),thigh:new V(),shin:new V(),rest:new V(),
  inv:new T.Quaternion(),q:new T.Quaternion()}
-function placeLeg(pelvis,hip,knee,foot,s,h,weight,stance,fall){
+function placeLeg(pelvis,hip,knee,foot,s,h,weight,stance,fall,sole=.682){
  const {axis,pole,thigh,shin,rest,inv,q}=legWork
  const t=(h.phase+(s<0?.5:0))%1,plant=t<h.contact
  const u=plant?t/h.contact:(t-h.contact)/(1-h.contact)
@@ -56,7 +56,7 @@ function placeLeg(pelvis,hip,knee,foot,s,h,weight,stance,fall){
  // different sideways trails to the boots crosses them on a leftward dash.
  const sideTrail=.84*h.drive+.1*h.fly
  const x=s*(1.01+.13*weight+.07*h.run)+h.x*(stride-sideTrail)
- const y=.682+lift*h.run*.69+(s<0?.72:.22)*h.fly+h.drive*(s<0?.38:.12)
+ const y=sole+lift*h.run*.69+(s<0?.72:.22)*h.fly+h.drive*(s<0?.38:.12)
  const z=h.z*(stride-trail)+s*(.13+.09*h.run)-s*stance+.14*h.fly
  inv.copy(pelvis.quaternion).invert()
  axis.set(x,y,z).sub(pelvis.position).applyQuaternion(inv).sub(hip.position)

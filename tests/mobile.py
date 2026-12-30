@@ -72,7 +72,7 @@ def mobile_checks(page):
         page.tap('#variant')
         assert evaluate("displayMode===2&&pick===0")
         page.tap('#study')
-        assert evaluate("study&&tutle.base.visible&&!$('go')&&!$('practice')&&!P&&bots.every(b=>!b.base.visible)")
+        assert evaluate("study&&pick===2&&tutle.base.visible&&$('go')&&$('practice')&&!P&&bots.every(b=>!b.base.visible)")
         assert evaluate('''()=>{
           const btn=$('detail'),r=btn.getBoundingClientRect()
           return r.left>=document.querySelector('.logo').getBoundingClientRect().right &&
@@ -102,11 +102,28 @@ def mobile_checks(page):
         assert evaluate("!tutle.detail&&hatches&&$('detail').textContent==='肩部特写'")
         assert evaluate("turned")==angle and abs(evaluate("C.position.z")-full_distance)<.2
         page.tap('#detail')
-        page.tap('#returnPick')
+        page.locator('.pick').nth(0).tap()
         assert evaluate("!tutle.detail&&!tutle.zoom&&!$('detail')&&bots.length===2")
         assert evaluate("!study&&!tutle.base.visible&&!displayMode&&$('go')!==null")
     page.set_viewport_size({'width':844,'height':390})
     page.wait_for_function('Math.abs(C.aspect-innerWidth/innerHeight)<.01')
+    page.tap('#study')
+    page.tap('#rival')
+    page.tap('#practice')
+    assert evaluate("P.id===2&&E.id===1&&P.form==='shell'&&!study")
+    assert not evaluate(layout)
+    send('Start',point('[data-k=k]'))
+    send('Move',point('#zone-i'))
+    send('End')
+    page.wait_for_function("P.energy<110&&E.hp<600")
+    page.tap('#leave')
+    page.locator('.pick').nth(0).tap()
+    page.tap('#rival')
+    page.tap('#practice')
+    assert evaluate("P.id===0&&E.id===2&&E.hp===600")
+    page.tap('#leave')
+    page.locator('.pick').nth(1).tap()
+    page.locator('.pick').nth(0).tap()
     page.tap('#variant')
     page.tap('#practice')
     assert evaluate("P.form==='force'&&P.racks[0].state==='mounted'&&!tutle.base.visible")
@@ -423,7 +440,7 @@ def mobile_checks(page):
     send('Start',point(j))
     for zone in ['i','o']:
         send('Move',point('#zone-'+zone))
-        melee_focus(j,'i' if zone=='i' else None)
+        melee_focus(j,zone)
         page.wait_for_timeout(70)
         tick(1)
         assert evaluate("chargeLevel('j')>0&&[...holds.values()][0].k==='j'")
@@ -507,7 +524,7 @@ def mobile_checks(page):
             page.wait_for_timeout(105)
             tick(48)
             assert evaluate(commands)==[top]
-            assert evaluate(last)['result']==('natural' if left else 'unassigned')
+            assert evaluate(last)['result']=='natural'
             assert evaluate('P.pools.disc.n')==(0 if left else 1)
             lower=slide(.76,bottom)
             assert lower['y']-upper['y']>pad['height']*.25
@@ -655,4 +672,4 @@ def mobile_checks(page):
     assert evaluate("P.attack?.key==='cross'&&P.pools.pod.n===10")
     send('Cancel')
     check_home(j)
-    print('Touch debug showed charging, empty slot and forbidden cancel separately',flush=True)
+    print('Touch debug showed charging, unavailable skill and forbidden cancel separately',flush=True)

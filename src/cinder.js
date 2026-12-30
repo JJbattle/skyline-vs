@@ -272,7 +272,7 @@ function cinderRobot(){
   a.edge.rotation.set(pitch,yaw,roll,'YXZ')
   a.edge.quaternion.premultiply(q.invert())
  }
- function pose({time=0,dt=0,menu=false,move=0,strafe=0,air=false,boost=false,
+ function pose({time=0,dt=0,braced=false,menu=false,move=0,strafe=0,air=false,boost=false,
   split=0,fire=0,hit=0,down=0,kind='',phase=0,guard=false,side=1}={}){
   if(menu){
    const o=rig.rack.o
@@ -283,6 +283,10 @@ function cinderRobot(){
   shadow.scale.setScalar(Math.max(.36,1-base.position.y*.027))
   join=Math.max(0,join-dt);depart=Math.max(0,depart-dt)
   const action=menu?null:b.attack,cast=menu?null:b.cast,key=cast?.key
+  // Spin the complete chassis after contact. Base yaw still owns lock and hit direction.
+  const follow=action?.kind==='sweep'?smooth(action.age-action.move.wind,0,.61):0
+  body.rotation.y=2*PI*follow
+  body.rotation.z=action?.flank?-side*.37*sin(PI*Math.min(1,action.age/action.move.wind)):0
   const throwing=key==='arc'
   heldDisc.visible=throwing&&!cast.fired
   const followThrow=throwSerial!=null&&action?.serial===throwSerial+1&&action.key==='front'&&action.route==='cancel'
@@ -298,7 +302,7 @@ function cinderRobot(){
    charge=1-smooth(b.aiFollow.at-combatTime,0,rules.comboShot.sweepCharge)
   }
   const detach=key==='detach'?1:player?chargeLevel('j'):!busy?Math.min(1,b.aiCharge/rules.pack.charge):0
-  const firing=key==='heavy'||key==='stream'
+  const firing=key==='heavy'||key==='stream'||key==='barrage'
   const aim=firing?(.5+.5*smooth(cast.age,0,cast.move.wind))*(1-smooth(cast.age,cast.duration-.14,cast.duration))
     :blast&&player?chargeLevel('k'):0
   const recoil=Math.min(1,fire*1.14)
@@ -322,7 +326,7 @@ function cinderRobot(){
   const cut=kind==='cut'||kind==='back'||kind==='burst',back=kind==='back'
   const overhead=kind==='finish'||kind==='dive',rise=kind==='rise'
   const {weight:atk,swing}=strikePose(action)
-  const arc=(swing*2-1)*(back?-1:1),prep=guard||kind?0:charge
+  const arc=(sweep&&action?2*smooth(action.age-action.move.wind,-.135,.135)-1:swing*2-1)*(back?-1:1),prep=guard||kind?0:charge
   const turn=spin?side*PI*2*smooth(phase,.02,.84):cut||sweep?arc*1.07*atk:thrust?(.72*swing-.42)*atk:0
   const crouch=(sweep?atk*(.26+.47*(1-swing)):prep*.52)+.23*atk+.18*aim+.13*guard
   // Draw back, sweep across the body, then follow through after release.
@@ -334,7 +338,7 @@ function cinderRobot(){
   const run=h.run,lock=cast&&!throwing?smooth(cast.age,0,cast.move.wind)*(1-smooth(cast.age,cast.duration-.17,cast.duration)):0
   const {Pelvis:hip,Torso:torso,Helmet:head}=rig
   hip.position.set(-.092*h.roll,hip.userData.rest.y+(menu?.042*pulse:.016*pulse)-.32*run+.085*h.roll*h.roll
-   -.29*h.sink-.18*h.drive-2.74*fall-crouch-.17*join,.15*atk-.074*kick)
+   +.67*sin(PI*follow)-.29*h.sink-.18*h.drive-2.74*fall-crouch-.17*join,.15*atk-.074*kick)
   hip.rotation.set(-1.44*fall-.24*stun+.31*h.pitch+.09*atk,.11*stride+.21*turn,-.34*h.bank+stun*.12)
   torso.position.y=torso.userData.rest.y+split*1.45+join*2.15
   torso.rotation.set(-.09*stun+.69*h.pitch+.24*h.sink+.44*crouch-.12*kick+(overhead?.56*arc:rise?-.33*arc:thrust?.35:0)*atk,
@@ -386,6 +390,7 @@ function cinderRobot(){
    if(prep&&right){ax-=prep*.83;ay-=.68*prep;ex-=.76*prep}
    if(sweep&&!right){ax-=.92*atk;ex-=.35*atk;ay-=.68*atk}
    if(guard){ax=-1.13+.31*s*sin(time*16);ay=-s*.53;az=-s*.22;ex=-.51}
+   if(braced&&kind&&right){ax=-.51;ay=.18;az=-.14;ex=-.81}
    arm.rotation.set(ax+stun*.23,ay,az,'YZX')
    elbow.rotation.x=ex
    if(right&&throwing){
@@ -412,7 +417,7 @@ function cinderRobot(){
     aimEdge(a,-s*(.92+.47*sin(time*18)),.83*s*Math.cos(time*18),s*.37)
    }else if(kind){
     const yaw=sweep?arc*rules.comboShot.halfAngle:cut?arc*.67:spin?s*1.1:0
-    const pitch=overhead?arc*1.06:rise?-arc*1.16:sweep?-.76*arc:thrust?0:-.21
+    const pitch=overhead?arc*1.06:rise?-arc*1.16:sweep?-.92*arc+.58*follow:thrust?0:-.21
     aimEdge(a,yaw,pitch,PI*.5)
    }else if(prep&&right){
     aimEdge(a,-.79-1.71*prep,.42-1.27*prep,PI*.5)

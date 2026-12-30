@@ -1,8 +1,8 @@
 const {chromium}=require('playwright'),fs=require('fs'),assert=require('assert');
 (async()=>{
- const browser=await chromium.launch({executablePath:process.env.CHROME_PATH,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']})
+ const browser=await chromium.launch({executablePath:process.env.CHROME_PATH,args:['--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND','--use-angle=swiftshader','--enable-unsafe-swiftshader']})
  try{
- const p=await browser.newPage({viewport:{width:844,height:390},hasTouch:true,isMobile:true})
+ const p=await browser.newPage({offline:true,viewport:{width:844,height:390},hasTouch:true,isMobile:true})
  p.on('pageerror',e=>{console.error(e);process.exitCode=1})
  await p.goto(require('url').pathToFileURL(require('path').resolve('index.html')).href)
  assert(await p.evaluate(()=>R.info.render.triangles>0&&!R.getContext().isContextLost()))
@@ -18,6 +18,57 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('assert')
  // Step combat deterministically while leaving the real touch clock running.
  await p.evaluate(()=>{window.requestAnimationFrame=()=>0;soundOn=false;pick=0;start(true)})
  await p.waitForTimeout(300)
+ const drag=async zone=>{
+  await ev('Start','[data-k=k]');await ev('Move','#zone-'+zone);await ev('End');await tick(3)
+ }
+ const tap=async key=>{await ev('Start','[data-k='+key+']');await ev('End');await tick(1)}
+ await p.evaluate(()=>menu(0))
+ await p.tap('#study');await p.tap('#rival');await p.tap('#practice')
+ assert(await p.evaluate(()=>P.id===2&&E.id===1&&!study))
+ for(const [zone,key] of [['o','parry'],['u','wings'],['l','siege'],['i','grab']]){
+  await p.evaluate(()=>start(true))
+  await drag(zone)
+  assert.equal(await p.evaluate(()=>P.guard?'parry':(P.attack||P.cast)?.key),key)
+ }
+ await tick(84)
+ assert(await p.evaluate(()=>grapple?.b===P))
+ await tap('k');await tick(46);await tap('j')
+ assert(await p.evaluate(()=>grapple.count===2&&P.pools.gun.n===6))
+ await ev('Start','[data-k=j]');await p.waitForTimeout(1850);await tick(185);await ev('End');await tick(1)
+ assert(await p.evaluate(()=>!grapple&&E.forced&&E.lastHit==='日冕终结'))
+ await p.evaluate(()=>start(true))
+ await ev('Start','[data-k=j]');await p.waitForTimeout(1850);await ev('End');await tick(100)
+ assert(await p.evaluate(()=>P.cast?.key==='sun'&&E.hits>6))
+ await p.tap('#leave');await p.locator('.pick').nth(1).tap();await p.tap('#rival');await p.tap('#practice')
+ assert(await p.evaluate(()=>P.id===1&&E.id===2))
+ await p.evaluate(()=>submit(E,'i'));await tick(70)
+ const r=await p.locator('#stick').boundingBox()
+ const circle=async (type,angle)=>cdp.send('Input.dispatchTouchEvent',{type:'touch'+type,touchPoints:[{id:1,x:r.x+r.width*(.5+.32*Math.cos(angle)),y:r.y+r.height*(.5+.32*Math.sin(angle))}]})
+ await circle('Start',0)
+ for(let i=1;i<=13;i++)await circle('Move',i*Math.PI/6)
+ await tick(1)
+ assert(await p.evaluate(()=>grapple.turns===1&&grapple.left>3.5&&grapple.left<4))
+ await ev('End')
+ await p.keyboard.press('Escape')
+ assert(await p.evaluate(()=>state==='pause'&&!holds.size&&stickId===null&&grapple.angle===null))
+ await p.keyboard.press('Escape')
+ await tick(390);assert(await p.evaluate(()=>P.reaction==='skid'&&!grapple))
+ await tick(104);assert(await p.evaluate(()=>!P.reaction))
+ await p.evaluate(()=>menu(0))
+ for(const [form,zone,key] of [['force','o','flank'],['sword','i','lift'],['blast','o','barrage'],['core','i','force']]){
+  await p.evaluate(form=>{start(true);changeForm(P,form)},form)
+  await drag(zone)
+  assert.equal(await p.evaluate(()=>P.recall?.form||(P.attack||P.cast)?.key),key)
+ }
+ await p.evaluate(()=>menu(0))
+ await p.evaluate(()=>start(true));await drag('i');await tick(105)
+ assert(await p.evaluate(()=>P.outDisc&&!P.attack))
+ await tick(5);assert(await p.evaluate(()=>P.attack?.returnThrust))
+ await p.evaluate(()=>start(true));await drag('i');await tick(66);await tap('k')
+ assert(await p.evaluate(()=>P.attack?.key==='front'&&!P.attack.returnThrust))
+ await tick(57);assert(await p.evaluate(()=>P.serial===2&&!P.attack))
+ console.log('Touch automatic disc recall and early melee passed')
+ console.log('Tuttle touch, four corners, held hits, normal and held laser, stick rotation, pause and escape passed')
  for(const id of [0,1]){
   await p.evaluate(id=>{pick=id;start(true);E.p.z=-35},id)
   const slash=async()=>{await ev('Start','[data-k=k]');await ev('End')}
@@ -77,6 +128,7 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('assert')
  console.log(await p.evaluate(()=>[P.attack?.key,E.reaction,P.form,E.sum]))
  assert(await p.evaluate(()=>P.attack?.key==='sweep'&&E.reaction==='bound'))
  await tick(20);assert(await p.evaluate(()=>E.forced))
+ await tick(26);assert(await p.evaluate(()=>P.body.rotation.y>2&&E.p.y>4&&E.hits===2))
  for(const id of [0,1]){
   await p.evaluate(id=>{pick=id;start(true);if(!id)changeForm(P,'sword')},id)
   await ev('Start','[data-k=k]');await ev('Move','#zone-o');await ev('End');await tick(5);assert(await p.evaluate(()=>P.guard>0))

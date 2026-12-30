@@ -6,9 +6,9 @@ const assert=require('node:assert/strict')
 
 async function sample(){
  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH,
-  args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']})
+  args:['--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND','--use-angle=swiftshader','--enable-unsafe-swiftshader']})
  try{
-  const page=await browser.newPage({viewport:{width:844,height:390}})
+  const page=await browser.newPage({offline:true,viewport:{width:844,height:390}})
   const errors=[]
   page.on('pageerror',e=>errors.push(String(e)))
   await page.goto(pathToFileURL(resolve('index.html')).href)

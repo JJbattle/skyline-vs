@@ -2,10 +2,12 @@
 // Provisional timings for this 1v1 ruleset. Input gestures use ms, simulation uses seconds.
 const rules={
  // v0.3 trial settings. Form costs include the initial sortie.
- match:{budget:6000,cost:[2000,3000],wait:1.6,height:12,shield:1.25},
+ match:{budget:6000,cost:[2000,3000,3000],wait:1.6,height:12,shield:1.25},
  comboShot:{bind:1,sweepCharge:.72,stride:2.5,reach:14,halfAngle:1.39,
    count:5,first:.36,gap:.29,rise:8,hang:.34},
- parry:{cooldown:5,duration:[2,1.5],front:.34},blink:{tax:.6,distance:7,protect:.23},
+ grapple:{duration:5,escape:1,turnMin:.82,turnSpread:.88,stepWindow:.25,slide:1,charge:1.8,interval:.44,limit:3,
+  fist:[36,7,0],palm:[27,5,0],finish:[172,30,5,'slam']},
+ parry:{cooldown:5,duration:[2,1.5,.85],front:.34},blink:{tax:.6,distance:7,protect:.23},
  spawn:28,trainingSpawn:5,trainingRestart:3,limit:180,down:5,minScale:.1,combo:1.25,follow:.55,
  input:{tap:265,guard:340,chord:90,primary:65,slop:9,settlePx:2,
         buffer:.3,natural:.09,charged:.56,motion:.17,history:48,capacity:6},
@@ -13,15 +15,15 @@ const rules={
  meleeTrial:{rate:.75,lock:.15,orbit:.30,force:.35,sword:.40,side:.42,thrust:.50,heavy:.60},
  action:{windMin:.045,recover:.065,stopAt:4.2,offset:3.45,body:1.15,sideSpeed:14,
          verticalSpeed:52,meleePause:.037,downPause:.075,cancelWindow:.22,cancelScale:.85},
- hurt:{shot:.21,melee:.46,lift:.63,capture:.48,launch:.22,techAfter:.18,
+ hurt:{shot:.21,melee:.46,cinderLink:.55,lift:.63,capture:.48,launch:.22,techAfter:.18,
        prone:.44,forced:.72,earlyRise:.18,rise:.26,protect:.9,techProtect:.2,
-       knockSpeed:30,liftSpeed:14,launchSpeed:9,slamSpeed:19,launchPush:23,meleePush:4,
+       knockSpeed:30,liftSpeed:14,skySpeed:24,skyPush:13,launchSpeed:9,slamSpeed:19,launchPush:23,meleePush:4,
        shotPush:2,capturePush:28,captureSpeed:11,friction:3.8},
  motion:{nd:24,ndTime:.23,step:14,stepTime:.17,stepSpeed:35,tech:12,techSpeed:17,
          recharge:49,delay:.56,meleeDelay:.12,jumpSpeed:13.6,jumpDrain:30,jumpDelay:.28,
          fall:23,ceiling:17,land:.105,emptyLand:.32,accel:96,turn:155,
          guard:12,guardTime:.46,guardDelay:.58,guardCD:.92,recoil:.25},
- clash:{impact:9,drain:27,escape:18,distance:9,stun:.23,aiEscape:.48},
+ clash:{intro:1,impact:9,drain:18,escape:18,distance:9,stun:.23,aiEscape:.9},
  pack:{charge:2,speed:45,returnSpeed:14,acceleration:34,radius:1.6,delivery:1,
        counter:{cost:30,radius:14,hit:[105,25,3,'launch'],recoil:23},
        launch:[173,30,3,'launch'],recall:[75,20,1.5,'launch']},
@@ -52,12 +54,13 @@ const forms={
  force:{
   name:'空战',lock:38,move:12,dash:49,gravity:36,charge:{j:rules.pack.charge},
   pools:{br:[10,3],disc:[1,3]},
-  slots:{j:'br',k:'n1',u:'reflect',l:'split',i:'arc',c:'detach'},
+  slots:{j:'br',k:'n1',u:'reflect',l:'split',i:'arc',o:'flank',c:'detach'},
   moves:{
    br:rifle,detach,
    reflect:shot('折光盾',[50,15,1],{pool:'br',reflect:true,count:2,interval:.14,wind:.16}),
-   split:shot('错身射击',[80,25,2],{pool:'br',split:true,wind:.19}),
-   arc:boomerang,
+   split:shot('错身射击',[80,25,2],{pool:'br',split:true,wind:.19,strafe:16}),
+   arc:{...boomerang,recallDelay:1},
+   flank:shot('振翼回射',[44,15,1],{boost:14,stop:true,count:2,wind:.16,interval:.085,reaim:true,recovery:.18,speed:89,strafe:26}),
    n1:blade('横斩','cut',[[55,15,1.2]]),
    n2:blade('返刃','back',[[64,12,1]]),
    n3:blade('裂空','finish',[[98,15,3,'down']]),
@@ -67,7 +70,7 @@ const forms={
   },
   links:{
    br:[cancel('u','reflect'),cancel('l','split')],
-   arc:[{...cancel('k','front'),afterRelease:true}],
+   arc:[{...cancel('k','front'),afterRelease:true,window:1}],
    n1:[branch('k','n2')],side:[branch('k','n2')],back:[branch('k','n2')],
    front:[branch('k','n2')],n2:[branch('k','n3')]
   }
@@ -78,7 +81,7 @@ const forms={
   slots:{j:'rapid',k:'n1',u:'twin',l:'burst',i:'lift',o:'parry',c:'detach',sweep:'sweep'},
   moves:{
    detach,parry,
-   sweep:blade('断界','sweep',[[245,35,5,'down']],{wind:.41,recovery:.9,nd:false,reach:rules.comboShot.stride,power:2,active:.12}),
+   sweep:blade('断界','sweep',[[245,35,5,'sky']],{wind:.41,recovery:.9,nd:false,reach:rules.comboShot.stride,power:2,active:.12}),
    twin:{...boomerang,name:'定身飞镖',count:2,spread:.045,hit:[25,12,.8]},
    rapid:vulcan,burst:shot('三连射',[75,35,2],{pool:'burst',count:3,interval:.14}),
    n1:blade('双刃斩','cut',[[60,10,1]],{power:1.55}),
@@ -87,7 +90,7 @@ const forms={
    side:blade('侧斩','spin',[[86,16,1.5]],{power:1.45}),
    side2:blade('下斩','back',[[131,15,3,'down']],{power:1.45}),
    front:blade('双刃重压','dive',[[150,25,4,'slam']],{wind:.28,power:1.8}),
-   lift:blade('回旋上挑','rise',[[45,10,.5],[45,10,.5],[111,12,1,'lift']],{power:1.6,boost:10}),
+   lift:blade('回旋上挑','rise',[[45,10,.5],[45,10,.5],[111,12,1,'lift']],{power:1.6,boost:10,reach:20,speed:94}),
    slam:blade('追空下砸','dive',[[50,12,3,'slam']],{power:1.7})
   },
   links:{
@@ -98,20 +101,39 @@ const forms={
  blast:{
   name:'炮战',lock:44,move:8,dash:38,gravity:42,charge:{j:rules.pack.charge,k:1.9},
   pools:{heavy:[6,3.6],missile:[16,.85],lance:[1,4]},
-  slots:{j:'heavy',k:'pair',u:'salvo',l:'lance',i:'pierce',c:'detach',v:'stream'},
+  slots:{j:'heavy',k:'pair',u:'salvo',l:'lance',i:'pierce',o:'barrage',c:'detach',v:'stream'},
   moves:{
    detach,heavy:shot('双联重炮',[112,30,2.5],{pool:'heavy',count:2,wind:.265,stop:true,recovery:.46,radius:.7}),
    pair:missile,salvo:{...missile,name:'八连齐射',count:8,interval:.065,stop:true,hit:[60,42,1.4]},
    lance:shot('掷光矛',[40,10,1],{pool:'lance',speed:106,wind:.09}),
    pierce:blade('光矛突刺','thrust',[[80,16,1],[87,15,1]],{power:1.25,reach:20}),
    pierce2:blade('连续突刺','thrust',[[79,15,3,'launch']],{power:1.35}),
+   barrage:shot('轮次炮击',[65,21,1.25],{pool:'heavy',count:4,interval:.15,stop:true,wind:.2,recovery:.49,radius:.76,speed:88,reaim:true}),
    stream:beam
   },links:{pierce:[branch('i','pierce2')]}
  },
  core:{
   name:'核心',lock:25,move:16,dash:54,gravity:19,charge:{},pools:{round:[60,.1]},
-  slots:{j:'rapid',i:'force',u:'force',o:'sword',l:'blast'},
-  moves:{rapid:vulcan,force:recallSlot('force'),sword:recallSlot('sword'),blast:recallSlot('blast')},links:{}
+  slots:{j:'rapid',i:'escort',u:'force',o:'sword',l:'blast'},
+  moves:{rapid:vulcan,escort:{...recallSlot('force'),name:'掩护召回'},force:recallSlot('force'),sword:recallSlot('sword'),blast:recallSlot('blast')},links:{}
+ },
+ shell:{
+  name:'重装反击',lock:33,move:10,dash:43,gravity:40,charge:{j:rules.grapple.charge},
+  pools:{gun:[7,2.5],wings:[6,1.65],siege:[1,6]},
+  slots:{j:'gun',k:'n1',u:'wings',l:'siege',i:'grab',o:'parry',c:'sun'},
+  moves:{
+   gun:shot('掌心炮',[96,25,2],{pool:'gun',wind:.115,speed:87,radius:.5,turn:.95}),
+   wings:shot('双星追击',[72,20,1.4],{pool:'wings',count:2,interval:.23,reaim:true,turn:6.2,pitch:6,speed:62,radius:.58,wind:.16}),
+   sun:{...beam,name:'日冕重光',hit:[29,5,.42],wind:.31,interval:.085,count:12,recovery:.48,range:110,radius:2.15},
+   siege:shot('破城炮',[175,35,5,'down'],{pool:'siege',stop:true,wind:.28,recovery:.42,radius:.94,speed:98,turn:.48}),
+   parry:{...parry,name:'归甲'},
+   grab:blade('镇岳擒抱','thrust',[[42,8,.2]],{boost:28,nd:false,power:1.55,wind:.48,reach:28,speed:64,radius:2.35,recovery:.59}),
+   n1:blade('甲拳','cut',[[94,12,1.3]],{power:1.35,wind:.135,reach:15,speed:105}),
+   n2:blade('挑肘','rise',[[100,12,1.2,'lift']],{power:1.4,wind:.155}),
+   n3:blade('坠山','dive',[[126,18,3,'slam']],{power:1.6,wind:.27})
+  },
+  links:{gun:[cancel('u','wings'),cancel('l','siege')],
+   n1:[branch('k','n2')],n2:[branch('k','n3')]}
  },
  orbit:{
   name:'游击',lock:48,move:13,dash:52,gravity:27,charge:{j:rules.orbit.charge},
@@ -152,7 +174,7 @@ function updateResources(b,dt){
   while(p.elapsed+1e-9>=p.reload&&p.n<p.max){p.elapsed-=p.reload;p.n++}
   if(p.n===p.max)p.elapsed=0
  }
- if(!b.id)return
+ if(b.id!==1)return
  if(b.seed)b.seed=Math.max(0,b.seed-dt)
  else b.gauge=Math.min(rules.orbit.seed,b.gauge+dt)
 }

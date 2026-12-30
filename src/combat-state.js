@@ -39,6 +39,9 @@ function updateReaction(b,dt){
  if(!b.reaction)return
  b.hurtAge+=dt;b.stun=Math.max(0,b.stun-dt)
  switch(b.reaction){
+  case 'skid':
+   if(!b.stun){b.reaction=null;b.push.setScalar(0)}
+   break
   case 'float':
    if(!b.stun)b.reaction=null
    break
@@ -113,15 +116,17 @@ function discardInputs(b,reason){
  b.pending.length=0
 }
 function submit(b,k,{x=0,z=0}={},source='ai'){
- if(state!=='play'||!b.hp||b.respawn)return
+ if(state!=='play'||clash?.intro||!b.hp||b.respawn)return
  const cfg=rules.input,move=k==='step'||k==='shift',charged=k==='c'||k==='v'||k==='sweep'
  const priority=move||k==='recover'?0:k==='guard'?1:charged?3:2
  const h=b===P?holds.get(source):null
- const volley=b.id&&k==='u'&&(h?.k==='j'||(h?.k==='u'&&holds.has('j'))||source==='volley')
+ const volley=b.id===1&&k==='u'&&(h?.k==='j'||(h?.k==='u'&&holds.has('j'))||source==='volley')
  const cmd=trace(b,{type:'command',k,x,z,volley,source,zone:h?.zone,origin:h?.k,priority,result:'pending'})
  const a=b.attack||b.cast
  let ttl=move?cfg.motion:charged?cfg.charged:cfg.buffer
- if(b.reaction||clash){
+ if(grapple){
+  if(grapple.t===b||!['c','j','k'].includes(k))return resolveInput(cmd,'locked',b)
+ }else if(b.reaction||clash){
   // No wake-up queue. Only explicit tech / clash commands are considered.
   if(!move&&k!=='recover'&&!(clash&&k==='c'))return resolveInput(cmd,'locked',b)
   ttl=cfg.motion
@@ -131,6 +136,9 @@ function submit(b,k,{x=0,z=0}={},source='ai'){
    return resolveInput(cmd,'no-edge',b)
   if(!edge){ttl=cfg.natural;cmd.natural=true}
  }
+ // Once the previous attack has recovered, a fresh K is still valid if
+ // the follow-up expires between the release event and the next fixed step.
+ if(!a&&b.link&&k==='k'&&!clash&&!grapple&&!b.reaction)cmd.freeLink=b.link.serial
  cmd.until=combatTime+ttl
  // One pre-input per priority and source action. Later direction wins. Keep
  // independent cross-zone presses in free movement for the next simulation step.
@@ -166,7 +174,7 @@ function selectMove(b,t,cmd){
     if(edge.hit&&a.fired===a.move.hits.length)return {reject:'miss'}
     return {wait:true}
    }
-   if(elapsed>edge.window)return {reject:'closed'}
+   if(elapsed>edge.window+1e-8)return {reject:'closed'}
    if(edge.hit&&(!t.chainTime||!vulnerable(t)))return {reject:'protected'}
    cmd.hitAtExecution=a.lastHit!==undefined
    return {key:edge.to,scale:edge.scale??1,route:edge.hit?'branch':'cancel'}
@@ -176,6 +184,7 @@ function selectMove(b,t,cmd){
   if(charged||a.duration-a.age<=rules.input.natural)return {wait:true}
   return {reject:'no-edge'}
  }
+ if(k==='k'&&b.outDisc)return {key:'front',route:'cancel',scale:rules.action.cancelScale}
  let key=k==='c'&&b.seed?'full':s.slots[k]
  if(k==='k'){
   if(b.dash&&z>.42&&s.moves.bd)key='bd'
@@ -202,7 +211,8 @@ function processInputs(b,t,f,right){
   const cmd=pending[i],a=b.attack||b.cast||b.link
   let result
   if(cmd.until<combatTime-1e-8)result='expired'
-  else if(cmd.serial&&cmd.serial!==a?.serial&&cmd.priority!==3&&!cmd.natural)result='stale'
+  else if(cmd.serial&&cmd.serial!==a?.serial&&cmd.priority!==3&&!cmd.natural&&
+    !(cmd.freeLink===b.serial&&!a&&!b.reaction&&!b.landing&&!b.step&&!b.dash&&!b.guard))result='stale'
   else result=executeCommand(b,t,cmd,f,right)
   if(result==='wait'){
    if(cmd.priority===0)return

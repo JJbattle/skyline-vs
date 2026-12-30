@@ -37,7 +37,8 @@ for(const b of bots){
 }
 function resetGear(b){
  b.body.visible=true
- if(b.id){
+ if(b.id===2){b.resetVisual();return}
+ if(b.id===1){
   b.wingman.visible=false
   for(const d of b.drones){d.mode=null;d.o.visible=false;d.pod.visible=true}
  }else{
@@ -49,7 +50,7 @@ function resetGear(b){
  }
 }
 function changeForm(b,form){
- discardInputs(b,'form-change')
+ b.outDisc=null;discardInputs(b,'form-change')
  b.form=form;b.spec=forms[form];fillPools(b)
  b.attack=b.cast=b.link=null;b.fire=b.split=b.dash=b.step=b.aiCharge=0
  if(b===P)clearWeaponInputs()
@@ -134,6 +135,7 @@ function updatePacks(b,t,dt){
   }
   if(b.recall!==r||!b.hp)continue
   if(r.state==='delivery'?r.elapsed+1e-9<cfg.delivery:r.p.distanceTo(center(b))>cfg.radius)continue
+  if(grapple)releaseGrip()
   b.recall=null;clearReaction(b);b.hit=b.guard=b.guardCD=b.vy=0;b.push.setScalar(0)
   changeForm(b,r.form);wave(center(b),gold,6);note(b,forms[r.form].name+'合体 · 装填完成',1)
  }

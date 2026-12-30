@@ -1,21 +1,23 @@
 const axis=new V(0,1,0),clamp=T.MathUtils.clamp,zero=()=>new V()
 const center=b=>b.p.clone().addScaledVector(axis,b.down?1.5:3.2)
 let fx=[],shots=[],freeze=0,shake=0,matchAge=0,combatTime=0
-let clash=null,countdown=0,outro=0,restartIn=0
+const combatStep=.01
+let frameCarry=0,clash=null,countdown=0,outro=0,restartIn=0
 const practiceOptions={playerAI:false,enemyAI:false,debug:false}
 function controller(b){
  if(b===P)return training&&practiceOptions.playerAI?'ai':'player'
  return training&&!practiceOptions.enemyAI?'dummy':'ai'
 }
 function playerActive(){
- return state==='play'&&!rotationBlocked&&!restartIn&&P.hp>0&&controller(P)==='player'
+ return state==='play'&&!clash?.intro&&!rotationBlocked&&!restartIn&&P.hp>0&&controller(P)==='player'
 }
 function clearFx(){
+ grapple=null
  for(let a of [...fx,...shots])dispose(a)
- shots=[];fx=[];shake=freeze=0;clash=null
+ shots=[];fx=[];shake=freeze=0;clash=null;contactLight.visible=false;clashZoom=0
  for(const b of bots)resetGear(b)
 }
-function dispose(a){S.remove(a.o);a.o.material.dispose();if(a.o.geometry!==cube)a.o.geometry.dispose()}
+function dispose(a){S.remove(a.o);a.o.material.dispose();if(a.o.geometry!==cube&&a.o.geometry!==sunTube)a.o.geometry.dispose()}
 function glow(p,c,w,h,d){
  let o=mesh(S,cube,new T.MeshBasicMaterial({color:c,transparent:true,depthWrite:false}),p.x,p.y,p.z)
  o.scale.set(w,h,d);return o
@@ -32,29 +34,40 @@ function wave(p,c,r=1){
  o.lookAt(C.position);fx.push({o,v:zero(),ttl:.22,life:.22,r})
 }
 function bladePath(b){
- if(!b.attack||b.attack.age<b.attack.move.wind-.115||b.attack.age>b.attack.move.wind+(b.attack.move.hits.length-1)*b.attack.move.interval+.12){b.prevTip=null;return}
+ if(!b.tip||!b.attack||b.attack.age<b.attack.move.wind-.115||b.attack.age>b.attack.move.wind+(b.attack.move.hits.length-1)*b.attack.move.interval+(b.attack.kind==='sweep'?.45:.12)){b.prevTip=null;return}
  const tip=b.tip.getWorldPosition(zero()),hand=b.tip.parent.getWorldPosition(zero())
+ const sweep=b.attack.kind==='sweep'
+ // A narrow, luminous cutting edge keeps the target readable through the turn.
+ if(sweep)hand.lerp(tip,.69)
  if(b.prevTip&&tip.distanceTo(b.prevTip)<8){
   let geo=new T.BufferGeometry().setFromPoints([b.prevHand,b.prevTip,tip,tip,hand,b.prevHand])
-  let o=mesh(S,geo,new T.MeshBasicMaterial({color:b.id?0x65ffff:0xffc344,side:T.DoubleSide,transparent:true,depthWrite:false,opacity:.64}),0,0,0)
-  fx.push({o,v:zero(),ttl:.13,life:.13})
+  let o=mesh(S,geo,new T.MeshBasicMaterial({color:sweep?0xff843b:b.id?0x65ffff:0xffc344,side:T.DoubleSide,transparent:true,depthWrite:false,opacity:.64}),0,0,0)
+  if(sweep){
+   const rim=new T.BufferGeometry().setFromPoints([b.prevTip,tip,tip.clone().lerp(hand,.11),b.prevTip,tip.clone().lerp(hand,.11),b.prevTip.clone().lerp(b.prevHand,.11)])
+   const edge=mesh(S,rim,new T.MeshBasicMaterial({color:0xfff5ac,side:T.DoubleSide,transparent:true,depthWrite:false}),0,0,0)
+   fx.push({o:edge,v:zero(),ttl:.155,life:.155})
+  }
+  fx.push({o,v:zero(),ttl:.13,life:.13,alpha:sweep?.39:.84})
  }
  b.prevTip=tip;b.prevHand=hand
 }
 function init(b,z){
- Object.assign(b,{cost:rules.match.cost[b.id],budget:rules.match.budget,respawn:0,gait:null,blink:false,aiFollow:null,hp:600,maxBP:b.id?125:100,guard:0,guardCD:0,fire:0,hit:0,vy:0,
+ Object.assign(b,{cost:rules.match.cost[b.id],budget:rules.match.budget,respawn:0,gait:null,blink:false,aiFollow:null,hp:600,maxBP:[100,125,110][b.id],guard:0,guardCD:0,outDisc:null,stepAt:-Infinity,fire:0,hit:0,vy:0,
   pending:[],history:[],serial:0,groundSpeed:zero(),airborne:false,recharging:false,
   chainTime:0,hits:0,sum:0,bestHit:0,bestDmg:0,cancels:0,scale:1,downValue:0,
   gauge:0,seed:0,podWait:0,epoch:0,message:0,label:'',vector:zero(),push:zero(),
-  walk:0,strafe:0,velocity:zero(),side:1,orbitSide:1,opener:true,alert:0,evadeAt:0,chainAt:0,think:0,plan:0,jump:0,aiFire:0,prevTip:null,lockBP:0,aiChange:8,aiCharge:0})
+  walk:0,strafe:0,velocity:zero(),side:1,orbitSide:1,opener:true,alert:0,evadeAt:0,chainAt:0,think:0,plan:0,jump:0,aiFire:0,prevTip:null,lockBP:0,aiChange:b.id===2?0:8,aiCharge:0})
  clearReaction(b);b.energy=b.maxBP
- changeForm(b,b.id?'orbit':'force')
+ changeForm(b,['force','orbit','shell'][b.id])
  b.base.visible=b.shadow.visible=true;b.p.set(0,0,z);b.base.rotation.set(0,z>0?Math.PI:0,0);b.pose()
 }
 function start(practice=false){
- if(study)return
  resetInput();clearFx();audio();beep(210,810,.32);training=practice
- P=bots[pick];E=bots[1-pick];matchAge=combatTime=outro=restartIn=0;time=rules.limit
+ for(const b of bots)b.base.visible=b.shadow.visible=false
+ study=false
+ P=pilotBody(pick);E=pilotBody(opponent())
+ bots=[P,E].sort((a,b)=>a.id-b.id)
+ matchAge=combatTime=outro=restartIn=frameCarry=0;time=rules.limit
  countdown=practice?0:3;state=practice?'play':'ready'
  requestLandscape()
  const z=practice?rules.trainingSpawn:rules.spawn
@@ -62,6 +75,11 @@ function start(practice=false){
  camDir.set(0,0,-1);hud();drawHud();camera(1);syncLayout()
 }
 function note(b,label,t=.62){b.message=t;b.label=label}
+function loadSiege(b,source){
+ const pool=b.pools.siege
+ pool.n=pool.max;pool.elapsed=0
+ note(b,source+' · 破城炮就绪',1.15)
+}
 function parryBeam(t,velocity){
  if(!t.guard)return false
  const f=(t===P?E:P).p.clone().sub(t.p).setY(0).normalize()
@@ -95,20 +113,23 @@ function crescent(b,t,kind){
  }
 }
 function interrupt(b){
+ b.outDisc=null
  if(b.attack)b.lockBP=Math.max(b.lockBP,rules.motion.meleeDelay)
  b.attack=b.cast=b.link=null;b.capture=0;b.guard=0;b.dash=b.step=b.fire=b.split=0
  b.groundSpeed.setScalar(0)
- if(b.id)b.wingman.visible=false
+ if(b.id===1)b.wingman.visible=false
 }
 function breakAction(b){
  interrupt(b);discardInputs(b,'interrupted');b.landing=0;b.aiCharge=0;b.aiFollow=null
 }
 function vulnerable(b){return !b.down&&!b.inv&&b.hp>0}
-function damage(b,t,[base,penalty,down,reaction],label,melee=false,modifier=1){
- if(!vulnerable(t))return false
+function damage(b,t,[base,penalty,down,reaction],label,melee=false,modifier=1,heldHit=false){
+ if(!vulnerable(t)||grapple?.b===b&&!heldHit)return false
  if(blinkAway(t,b))return false
  if(clash){clash=null;breakAction(b)}
- breakAction(t)
+ const armor=armored(t)
+ if(grapple&&!heldHit)releaseGrip()
+ if(!armor)breakAction(t)
  if(!t.chainTime){t.hits=t.sum=t.raw=t.downValue=0;t.scale=1}
  t.raw+=base*modifier*t.scale
  const total=Math.round(t.raw)
@@ -117,12 +138,20 @@ function damage(b,t,[base,penalty,down,reaction],label,melee=false,modifier=1){
  b.bestHit=Math.max(b.bestHit,t.hits);b.bestDmg=Math.max(b.bestDmg,t.sum)
  const h=rules.hurt
  t.forced=t.downValue>=rules.down-1e-8
+ if(grapple&&!t.hp)releaseGrip()
+ if(armor){
+  if(t.hp&&!t.forced){
+   spark(center(t),gold,6);note(t,'霸体 · 承伤',.24)
+   return true
+  }
+  breakAction(t)
+ }
  const strong=t.forced||reaction==='down'||reaction==='slam'
  const launch=reaction==='lift'||reaction==='launch'
  setReaction(t,launch?'launch':'stagger',reaction==='lift'?h.lift:launch?h.launch:melee?h.melee:h.shot)
  t.push.copy(t.p).sub(b.p);t.push.y=0
- t.push.normalize().multiplyScalar(strong?h.knockSpeed:reaction==='launch'?h.launchPush:reaction==='capture'?0:melee?h.meleePush:h.shotPush)
- t.vy=reaction==='slam'?-h.slamSpeed:reaction==='lift'?h.liftSpeed:strong||reaction==='launch'?h.launchSpeed:Math.max(t.vy,0)
+ t.push.normalize().multiplyScalar(reaction==='sky'?h.skyPush:strong?h.knockSpeed:reaction==='launch'?h.launchPush:reaction==='capture'?0:melee?h.meleePush:h.shotPush)
+ t.vy=reaction==='sky'?h.skySpeed:reaction==='slam'?-h.slamSpeed:reaction==='lift'?h.liftSpeed:strong||reaction==='launch'?h.launchSpeed:Math.max(t.vy,0)
  if(!strong&&reaction==='capture'){
   setReaction(t,'capture',h.capture);t.capture=h.capture;t.vy=0;wave(center(t),cyan,3.6)
  }
@@ -178,7 +207,7 @@ function fireBolt(b,t,origin,m,target,tracking,scale=1,slant=0){
  const width=m.radius*1.24
  const o=m.returning?discMesh(origin,m===forms.sword.moves.twin):glow(origin,b.id?cyan:gold,width,width,m.radius*6)
  o.lookAt(origin.clone().add(v))
- const beamRound=['br','split','reflect','burst','link','heavy','pod','volley'].some(k=>b.spec.moves[k]===m)
+ const beamRound=['br','split','reflect','burst','link','heavy','barrage','flank','pod','volley'].some(k=>b.spec.moves[k]===m)
  const shot={o,v,t,b,m,scale,beamRound,epoch:tracking?t.epoch:-1,left:m.range}
  shots.push(shot)
  beep(840,162,.15,'triangle',.065)
@@ -195,6 +224,9 @@ function updateShots(dt){
    v.copy(a.epoch===t.epoch?dest:a.reflectTarget).sub(p).setLength(m.speed)
    a.mirror=null
   }
+  if(a.recallAt&&!a.back&&(combatTime>=a.recallAt-1e-8||b.outDisc!==a&&a.left<=0)){
+   a.back=true;a.hit=false;a.left=90;b.outDisc=null
+  }
   if(a.back)v.copy(center(b)).sub(p).normalize().multiplyScalar(m.speed)
   else if(a.epoch===t.epoch){
    const aim=dest.clone().sub(p).normalize().multiplyScalar(m.speed)
@@ -207,7 +239,10 @@ function updateShots(dt){
   p.addScaledVector(v,step/m.speed);a.left-=step
   if(!a.hit&&vulnerable(t)&&swept(prev,p,dest,1.72+m.radius)){
    if(a.beamRound&&parryBeam(t,v)){
-    wave(p,cyan,2);note(t,'弹开')
+    wave(p,cyan,2)
+    if(t.form==='shell'){
+     t.guard=0;loadSiege(t,'归甲')
+    }else note(t,'弹开')
     a.left=0
    }else{
     const landed=damage(b,t,m.hit,m.name,false,a.scale)
@@ -219,11 +254,12 @@ function updateShots(dt){
    }
    if(!m.returning)a.left=0
   }
-  if(m.returning&&!a.back&&a.left<=0){a.back=true;a.hit=false;a.left=75}
-  if(a.back&&p.distanceTo(center(b))<1.8)a.left=0
+  if(m.returning&&!a.recallAt&&!a.back&&a.left<=0){a.back=true;a.hit=false;a.left=75}
+  if(a.back&&swept(prev,p,center(b),1.8))a.left=0
+  if(a.recallAt&&!a.back&&a.left<=0)continue
   if(a.left<=0)dispose(a)
  }
- shots=shots.filter(a=>a.left>0)
+ shots=shots.filter(a=>a.left>0||a.recallAt&&!a.back)
 }
 function fireBeam(b,t,a,origin,target){
  const m=a.move,end=target.clone().sub(origin).setLength(m.range).add(origin)
@@ -243,7 +279,7 @@ function updateCast(b,t,dt){
  const a=b.cast,m=a.move
  a.age+=dt
  const tracking=a.epoch===t.epoch
- if(tracking&&(!a.fired||a.key==='full'))a.aim.copy(center(t))
+ if(tracking&&(!a.fired||a.key==='full'||m.reaim))a.aim.copy(center(t))
  const origin=center(b),f=a.aim.clone().sub(origin).normalize(),right=new V(-f.z,0,f.x).normalize()
  if(m.assist){
   b.wingman.visible=true;b.wingman.position.copy(origin).addScaledVector(right,4).addScaledVector(axis,2)
@@ -261,7 +297,19 @@ function updateCast(b,t,dt){
    fx.push({o,v:a.mirror.clone().sub(start).multiplyScalar(10),ttl:.48,life:.48,stop:.38})
   }
   if(m.split)start.y+=1.3
-  if(m.count>1&&!m.beam)start.addScaledVector(right,i%2?1:-1)
+  if(a.key==='sun'){
+   if(!i)a.dir=a.aim.clone().sub(belly(b,f)).normalize()
+   const from=belly(b,f),end=from.clone().addScaledVector(a.dir,m.range)
+   sunColumn(from,a.dir,.135);b.fire=.21
+   if(swept(from,end,center(t),1.65+m.radius))damage(b,t,m.hit,m.name,false,a.scale)
+   continue
+  }
+  if(b.form==='shell'){
+   const hand=a.key==='gun',side=a.key==='siege'?0:hand?1:i?1:-1
+   start.addScaledVector(right,side*(hand?2.1:1.72)).addScaledVector(f,hand?2.35:1.08)
+   start.y+=hand?1.17:1.52
+   wave(start,gold,a.key==='siege'?2:1)
+  }else if(m.count>1&&!m.beam)start.addScaledVector(right,i%2?1:-1)
   if(!i||a.key==='full')a.dir=f.clone()
   const target=start.clone().addScaledVector(a.dir,m.range)
   if(m.beam)fireBeam(b,t,a,start,target)
@@ -269,10 +317,13 @@ function updateCast(b,t,dt){
    const bolt=fireBolt(b,t,start,m,a.mirror,tracking,a.scale)
    bolt.mirror=a.mirror;bolt.reflectTarget=a.aim.clone()
   }else{
-   const bolt=fireBolt(b,t,start,m,a.fired===1||!m.interval?a.aim:target,tracking,a.scale,(m.spread||0)*(i%2?1:-1))
+   const bolt=fireBolt(b,t,start,m,a.fired===1||!m.interval||m.reaim?a.aim:target,tracking,a.scale,(m.spread||0)*(i%2?1:-1))
+   if(m.recallDelay){
+    bolt.recallAt=combatTime+m.recallDelay;b.outDisc=bolt
+   }
    if(a.key==='twin')bolt.volleyId=a.volleyId??={target:t,bound:false}
   }
-  if(!i&&b.id&&['br','link','full'].includes(a.key)){
+  if(!i&&b.id===1&&['br','link','full'].includes(a.key)){
    for(const d of b.drones)if(d.mode==='standby')firePod(b,t,d)
   }
   b.fire=.21
@@ -288,12 +339,25 @@ function beginAction(b,t,cmd){
  if(!m){note(b,'未配置');return 'unassigned'}
  if(m.summon){
   if(!summon(b,m.summon))return 'resource'
+  if(key==='escort'){
+   const rounds=b.pools.round
+   for(const side of [-1,1]){
+    if(!rounds.n)break
+    rounds.n--
+    const muzzle=center(b).add(new V(side*.65,0,0).applyQuaternion(b.base.quaternion))
+    fireBolt(b,t,muzzle,b.spec.moves.rapid,center(t),redLock(b,t))
+   }
+  }
   b.inv=0;return route
  }
  if(m.parry){
   if(b.guardCD)return 'resource'
   b.inv=0;b.link=null;b.guard=rules.parry.duration[b.id];b.guardCD=rules.parry.cooldown
-  note(b,'光束格挡',b.guard);return 'guard'
+  if(b.form==='shell'){
+   const o=mesh(S,new T.CircleGeometry(2.75,6),new T.MeshBasicMaterial({color:0x49ffda,transparent:true,depthWrite:false,side:T.DoubleSide}),0,0,0)
+   fx.push({o,v:zero(),guard:b,ttl:b.guard,life:b.guard})
+  }
+  note(b,m.name,b.guard);return 'guard'
  }
  if(m.seed){
   if(b.gauge<rules.orbit.seed){note(b,'星燃充能中');return 'resource'}
@@ -309,16 +373,29 @@ function beginAction(b,t,cmd){
  if(key==='twin'&&controller(b)==='ai')b.aiFollow={at:combatTime+rules.comboShot.sweepCharge,key:'sweep'}
  const cost=m.boost||0
  if(cost>b.energy){note(b,'推进不足');return 'resource'}
+ const recall=cmd.source==='disc-return'?b.outDisc?.o.position.clone():null
  const stage=route==='branch'?(b.attack||b.link).stage+1:1
  if(route==='cancel')b.cancels++
  b.energy-=cost;b.inv=0
  if(cost||m.kind)b.lockBP=Math.max(b.lockBP,rules.motion.meleeDelay)
  interrupt(b)
  const tracking=redLock(b,t,m)
- const a={move:m,key,age:0,scale,epoch:tracking?t.epoch:-1,aim:center(t),fired:0,
+ const a={move:m,key,side:Math.sign(cmd.x)||b.orbitSide,flank:key==='lift'&&Math.abs(cmd.x)>.4,age:0,started:combatTime,scale,epoch:tracking?t.epoch:-1,aim:center(t),fired:0,
           serial:++b.serial,stage,route,approach:0}
  if(m.kind){
   const dir=t.p.clone().sub(b.p);dir.y=0
+  if(recall){
+   // Snapshot the disc's bearing once. Stop short of an opponent on this line,
+   // but never swivel toward one who stepped out of it.
+   const line=recall.sub(center(b)),target=t.p.clone().sub(b.p).setY(0)
+   const length=line.setY(0).length()
+   line.normalize()
+   const along=target.dot(line)
+   const intercepted=along>0&&along<length&&target.addScaledVector(line,-along).length()<m.radius
+   dir.copy(line).multiplyScalar(intercepted?along:length)
+   a.epoch=-1;a.aim.copy(center(b)).add(dir);a.returnThrust=true
+   wave(center(b),gold,2)
+  }
   const travel=Math.min(m.reach,Math.max(0,dir.length()-rules.action.stopAt))
   a.approach=Math.min(travel/m.speed,Math.max(0,m.wind-rules.action.windMin))
   b.side=cmd.x<0?-1:1
@@ -329,7 +406,7 @@ function beginAction(b,t,cmd){
   b.cast={...a,count,duration:m.wind+(count-1)*(m.interval||0)+m.recovery}
   if(m.split){b.epoch++;b.split=.46}
  }
- note(b,m.name)
+ note(b,recall?'回镖突刺':m.name)
  return route
 }
 function whiffTime(b,a){
@@ -341,6 +418,7 @@ function whiffTime(b,a){
 }
 function advanceMelee(b,t,dt){
  const a=b.attack,m=a.move
+ if(!a.age)a.started=combatTime-dt
  const last=m.wind+(m.hits.length-1)*m.interval,end=last+m.active
  a.age+=dt;a.phase=Math.min(1,a.age/(last+m.recovery))
  if(a.age>end&&a.fired<m.hits.length){
@@ -351,6 +429,9 @@ function advanceMelee(b,t,dt){
    note(b,'挥空',.36)
   }
  }
+ // The grab only reacquires an early step, never a green lock or a blink.
+ if(a.key==='grab'&&a.epoch>=0&&a.epoch!==t.epoch&&t.stepAt>=a.started&&
+    t.stepAt<a.started+m.wind-rules.grapple.stepWindow-1e-8&&t.epoch===t.stepEpoch)a.epoch=t.epoch
  const tracking=a.epoch===t.epoch
  if(tracking)a.aim.copy(center(t))
  const delta=a.aim.clone().sub(center(b)),dy=delta.y;delta.y=0
@@ -359,7 +440,8 @@ function advanceMelee(b,t,dt){
  if(tracking&&dist>.01&&(phase==='approach'||phase==='windup'))a.dir.copy(delta).normalize()
  if(phase==='approach'||phase==='windup'||phase==='active'){
   const step=a.kind==='sweep'&&a.age<m.wind-.1?0:Math.min(a.left,Math.max(dist-rules.action.stopAt,0),m.speed*dt)
-  const side=a.kind==='spin'&&dist>5?b.side*dt*rules.action.sideSpeed:0
+  const orbit=a.flank&&a.age<m.wind&&tracking&&dist>4.6
+  const side=orbit?b.side*dt*32:(a.kind==='spin'&&dist>5?b.side*dt*rules.action.sideSpeed:0)
   const offset=a.dir.clone().multiplyScalar(step).addScaledVector(new V(-a.dir.z,0,a.dir.x),side)
   if(tracking&&dist<m.reach+5){
    const arc=a.kind==='dive'?Math.sin(Math.PI*Math.min(1,a.age/m.wind))*4:0
@@ -399,27 +481,44 @@ function strike(b,t,point,breakthrough=false){
       delta.normalize().dot(a.dir)<Math.cos(rules.comboShot.halfAngle))return
   }else if(point.distanceTo(center(t))>m.radius+rules.action.body)return
  }
+ if(a.key==='grab'){
+  if(t.stepAt>=a.started+m.wind-rules.grapple.stepWindow-1e-8&&t.stepAt<=combatTime)return
+  a.fired++;a.connected=true;seize(b,t)
+  return
+ }
  a.fired++
- crescent(b,t,a.kind)
+ if(b.form!=='shell')crescent(b,t,a.kind)
  if(!damage(b,t,m.hits[index],m.name,true,a.scale))return
  a.connected=true
  if(a.fired===m.hits.length){
   a.lastHit=a.age
+  // Only an actual stagger on the final hit extends the normal K follow-up.
+  if(!b.id&&['force','sword'].includes(b.form)&&['n1','n2'].includes(a.key)&&t.reaction==='stagger')
+   t.stun=rules.hurt.cinderLink
   if(!t.down&&b.spec.links[a.key])b.link=a
   if(a.kind==='rise')b.vy=10
+  if(b.form==='shell'&&a.key==='n3')loadSiege(b,'坠山')
  }
 }
 function meleeContact(){
  const p=activeHit(P),e=activeHit(E)
- if(p&&e&&p.distanceTo(e)<P.attack.move.radius+E.attack.move.radius){
-  clash={age:0}
-  for(const b of bots)discardInputs(b,'clash')
+ if(p&&P.attack.key==='grab'){strike(P,E,p);if(grapple)return}
+ if(e&&E.attack?.key==='grab'){strike(E,P,e);if(grapple)return}
+ if(p&&e&&P.attack&&E.attack&&P.attack.key!=='grab'&&E.attack.key!=='grab'&&p.distanceTo(e)<P.attack.move.radius+E.attack.move.radius){
+  // Impact has a cost, but even an exhausted pilot sees the contact before the result.
+  clash={age:0,intro:rules.clash.intro,holdAt:performance.now()}
+  lastTap={}
+  for(const b of bots){
+   discardInputs(b,'clash')
+   const other=b===P?E:P
+   b.energy=Math.max(0,b.energy-rules.clash.impact*other.attack.move.power)
+  }
   wave(p.lerp(e,.5),gold,4)
-  tickClash(0)
+  beep(880,170,.28)
   return
  }
- if(p)strike(P,E,p)
- if(e&&E.attack)strike(E,P,e)
+ if(p&&P.attack&&P.attack.key!=='grab')strike(P,E,p)
+ if(e&&E.attack&&E.attack.key!=='grab')strike(E,P,e)
 }
 function tickClash(dt){
  const cfg=rules.clash
@@ -434,7 +533,7 @@ function tickClash(dt){
  }
  for(const b of bots){
   const t=b===P?E:P
-  b.energy=Math.max(0,b.energy-(dt?dt*cfg.drain:cfg.impact)*t.attack.move.power)
+  b.energy=Math.max(0,b.energy-dt*cfg.drain*t.attack.move.power)
  }
  let escape=null
  if(P.energy&&E.energy){
@@ -482,7 +581,7 @@ function boost(b,cmd,f,right){
  b.vector.copy(f).multiplyScalar(cmd.z).addScaledVector(right,cmd.x)
  if(b.vector.length()<.12)b.vector.copy(f)
  b.vector.normalize();b.energy-=cost;b.lockBP=m.delay;b.vy=0
- if(step){b.step=m.stepTime;b.epoch++}else b.dash=m.ndTime
+ if(step){b.step=m.stepTime;b.epoch++;b.stepAt=combatTime;b.stepEpoch=b.epoch}else b.dash=m.ndTime
  if(a)b.cancels++
  note(b,a?'推进取消':step?'垫步':'高速推进',.34)
  beep(240,63,.25);spark(center(b),cyan,6)
@@ -517,7 +616,7 @@ function aiInput(b,t,dt,d){
   }
   b.jump=b.energy>38&&(t.p.y>b.p.y+4||b.plan<.12)?.37:0
  }
- const desired={orbit:24,force:14,sword:8,blast:30,core:22}[b.form]
+ const desired={orbit:t.spec.moves.grab&&!b.seed?26:24,force:14,sword:8,blast:30,core:22,shell:16}[b.form]
  const wall=b.p.x*b.p.x+b.p.z*b.p.z>38*38
  if(wall&&(b.p.z*(t.p.x-b.p.x)-b.p.x*(t.p.z-b.p.z))*b.orbitSide>0)b.orbitSide*=-1
  let x=b.orbitSide*(d>desired+6?.47:.78),z=d>desired+3?1:d<desired-3?-.72:0,k
@@ -526,6 +625,7 @@ function aiInput(b,t,dt,d){
   if(b.reaction==='launch'&&b.hurtAge>=rules.hurt.techAfter&&b.plan>.45)submit(b,'recover',{x,z})
   return {x:0,z:0}
  }
+ if(b.form==='shell'&&!b.aiChange)b.aiCharge=Math.min(b.spec.charge.j,b.aiCharge+dt)
  // Player charge survives target knockdown, but breaks on the charging pilot's own hit.
  if(!b.id&&!b.aiChange&&b.spec.charge.j&&!b.aiFollow)b.aiCharge=Math.min(b.spec.charge.j,b.aiCharge+dt)
  if(!b.id&&!b.aiFollow&&!b.link&&b.form!=='core'&&b.aiCharge>=rules.pack.charge&&free&&t.hp&&
@@ -539,6 +639,35 @@ function aiInput(b,t,dt,d){
   const choice=slots.find(slot=>b.racks.some(r=>r.form===b.spec.slots[slot]&&r.state!=='launch'))
   if(choice)submit(b,choice,{x,z})
   return {x,z}
+ }
+ // Orbit can spend boost to break a ranged action and evade the grab on its late cue.
+ if(b.form==='orbit'&&armored(t)&&d<19&&t.attack.move.wind-t.attack.age<.19&&
+    t.attack.age<t.attack.move.wind&&b.plan>.54&&b.energy>27&&!b.guard&&!b.step&&!b.dash&&
+    !b.pending.length&&!b.landing&&combatTime>=b.evadeAt){
+  submit(b,'step',{x:b.orbitSide,z:-.3});b.evadeAt=combatTime+.82
+  return {x:b.orbitSide,z:0}
+ }
+ // A visible pod formation gives a heavy pilot time to cut tracking.
+ // Wait for the fan to open and keep enough BP for a second defensive action.
+ if(b.form==='shell'&&t.form==='orbit'&&t.hp&&d<37&&b.plan>.52&&
+    !b.attack&&!b.guard&&!b.step&&!b.dash&&!b.landing&&!b.pending.length&&
+    (!b.cast||b.cast.fired)&&b.energy>=rules.motion.step*2&&combatTime>=b.evadeAt&&
+    t.drones.some(d=>d.mode==='volley'&&d.age>=.22&&d.age<rules.comboShot.first&&d.o.visible)){
+  submit(b,'step',{x:b.orbitSide,z:.18});b.evadeAt=combatTime+.84
+  return {x:b.orbitSide,z:0}
+ }
+ // Strafe out of a visible pack launch or incoming disc before committing to a punch.
+ if(b.form==='shell'&&t.hp&&!t.down&&d<21&&!b.attack&&!b.guard&&!b.pending.length&&!b.step&&!b.dash&&
+    !b.landing&&b.energy>=rules.motion.step+7&&combatTime>=b.evadeAt){
+  const detach=t.cast?.key==='detach'&&t.cast.age>=.065
+  const charge=t.cast?.key==='heavy'&&t.cast.age>.12&&!t.cast.fired
+  const flying=t.racks?.some(r=>r.state==='launch'&&r.p.distanceTo(center(b))<15&&
+    r.dir.dot(center(b).sub(r.p).normalize())>.93)
+  const disc=shots.some(a=>a.t===b&&a.m.returning&&!a.back&&!a.hit&&a.o.position.distanceTo(center(b))<11)
+  if(detach||flying||charge||disc&&b.plan>.22){
+   submit(b,'step',{x:b.orbitSide,z:0});b.evadeAt=combatTime+.77
+   return {x:b.orbitSide,z:0}
+  }
  }
  if(b.form==='force'&&!b.link&&!b.aiChange&&b.aiCharge>.8&&d<14&&t.attack&&t.attack.age<t.attack.move.wind&&free&&
     b.energy>40&&combatTime>b.evadeAt&&t.attack.age>.086){
@@ -565,21 +694,27 @@ function aiInput(b,t,dt,d){
   return {x:0,z:0}
  }
 
- if(b.id&&!b.aiChange&&b.spec.charge.j)b.aiCharge+=dt
+ if(b.id===1&&!b.aiChange&&b.spec.charge.j)b.aiCharge+=dt
  // Same release and follow-up windows as manual play.
  if(b.cast?.key==='arc'&&b.cast.fired&&b.cast.age>b.cast.move.wind+.095&&
     !b.pending.length&&d<17&&b.energy>18&&b.plan>.3){
   submit(b,'k',{x:0,z:1})
   return {x:0,z:1}
  }
+ // Fire the side pair after the shoulder round leaves, including on a dodge.
+ if(b.form==='shell'&&d>10&&b.cast?.key==='gun'&&b.cast.fired&&!b.pending.length&&
+    b.cast.age>b.cast.move.wind+.07&&b.pools.wings.n>=2){
+  submit(b,'u',{x,z});return {x,z}
+ }
  if(!free)return {x,z}
  if(combatTime>=b.evadeAt){
   const threat=dangerTo(b,t)
-  const lunge=t.attack&&d<12&&t.attack.age<t.attack.move.wind
+  const lunge=t.attack&&t.attack.age<t.attack.move.wind&&
+    (t.attack.key==='grab'?d<18&&t.attack.move.wind-t.attack.age<.25:d<12)
   b.alert=threat||lunge?b.alert+dt:0
   if(b.alert>.092&&b.plan>.16){
    const guard=threat?.beam&&b.spec.slots.o==='parry'&&!b.guardCD&&
-     (b.energy<28||b.plan>.64)
+     (b.energy<28||b.plan>.64||b.form==='shell'&&!b.pools.siege.n)
    if(guard||b.energy>=boostCost(b,rules.motion.step)+8){
     b.alert=0;b.evadeAt=combatTime+.87;b.aiFire=.17
     submit(b,guard?'o':'step',{x:b.orbitSide,z:0})
@@ -587,22 +722,39 @@ function aiInput(b,t,dt,d){
    }
   }
  }
+ if(b.outDisc)return {x:0,z:0}
  if(b.form==='force'&&b.aiCharge>1.29&&d>9&&d<20&&!wall)return {x,z:-.4}
  if(b.aiFire)return {x,z,up:b.jump>0}
  const has=slot=>{
   const m=b.spec.moves[b.spec.slots[slot]]
   return !!m&&(!m.pool||b.pools[m.pool].n>0)&&(!m.boost||m.boost<=b.energy)
  }
- if(b.id&&b.gauge>=rules.orbit.seed)k='l'
- else if(b.id&&b.aiCharge>=b.spec.charge.j){b.aiCharge=0;b.aiChange=6;k='c'}
+ if(b.form==='shell'){
+  if(d<14&&b.energy>5)k='k'
+  else if(d<28&&has('i')&&(t.landing||t.cast?.move.stop||b.plan<.24))k='i'
+  else if(d>=18&&d<33&&b.aiCharge>=b.spec.charge.j&&(t.cast||t.reaction||b.plan>.5)){
+   b.aiCharge=0;b.aiChange=5;k='c'
+  }
+  else if(d>31&&b.energy>56&&!wall){k='shift';x*=.45;z=1}
+  else if(redLock(b,t)){
+   if(has('l')&&(t.reaction||t.cast||t.landing||b.plan>.61))k='l'
+   else if(b.pools.wings.n>=2&&b.plan<.28)k='u'
+   else if(has('j'))k='j'
+   else if(has('l'))k='l'
+  }
+ }else if(b.id===1&&b.gauge>=rules.orbit.seed)k='l'
+ else if(b.id===1&&b.aiCharge>=b.spec.charge.j){b.aiCharge=0;b.aiChange=6;k='c'}
  else if(d>desired+12&&b.energy>59&&!wall){k='shift';x*=.45;z=1}
+ else if(b.form==='sword'&&d<19&&d>10&&has('i')&&b.plan<.35)k='i'
  else if(b.form==='sword'&&d<14&&has('u')&&b.plan>.42)k='u'
  else if(b.form==='force'&&d>7&&d<18&&has('i')&&b.plan>.39)k='i'
+ else if(b.form==='force'&&has('o')&&redLock(b,t)&&b.plan>.82&&b.energy>38)k='o'
  else if(b.form==='blast'&&d<10&&has('i'))k='i'
+ else if(b.form==='blast'&&d>=18&&redLock(b,t)&&b.pools.heavy.n>=4&&b.plan>.66)k='o'
  else if(d<11&&b.form!=='core'&&b.form!=='blast'&&b.energy>7){
   k=b.id&&b.plan<.23&&has('i')?'i':'k'
   if(b.plan>.46){x=0;z=0}
- }else if(b.id&&b.drones.filter(p=>!p.mode).length>=rules.comboShot.count&&
+ }else if(b.id===1&&b.drones.filter(p=>!p.mode).length>=rules.comboShot.count&&
     b.pools.pod.n>=rules.comboShot.count&&!b.podWait&&redLock(b,t)&&(b.seed||b.plan<.4)){
   submit(b,'u',{x,z},'volley')
   return {x,z}
@@ -612,7 +764,7 @@ function aiInput(b,t,dt,d){
   k=choices.find(slot=>has(slot)&&!(b.id&&slot==='u'&&b.podWait))
  }
  if(k)submit(b,k,{x,z})
- b.aiFire=k?.37+Math.random()*.42:.1
+ b.aiFire=!k?.1:b.form==='shell'?.31+Math.random()*.23:.37+Math.random()*.42
  return {x,z,up:b.jump>0}
 }
 function tickTimers(b,dt){
@@ -622,7 +774,7 @@ function tickTimers(b,dt){
  if(b.link){
   if(b.link!==b.attack)b.link.age+=dt
   const elapsed=b.link.age-b.link.lastHit
-  if(!b.spec.links[b.link.key].some(e=>elapsed<=e.window))b.link=null
+  if(!b.spec.links[b.link.key].some(e=>elapsed<=e.window+1e-8))b.link=null
  }
  updateReaction(b,dt)
  if(!b.chainTime)resetCombo(b)
@@ -634,7 +786,13 @@ function run(b,t,dt){
  f.normalize();const right=new V(-f.z,0,f.x)
  const role=controller(b)
  const {x,z,up}=role==='player'?controls():role==='ai'?aiInput(b,t,dt,dist):{x:0,z:0}
+ // Resolve deliberate actions first. Interruption, a new attack or boost disarms the automatic chase.
  processInputs(b,t,f,right)
+ if(b.outDisc&&combatTime>=b.outDisc.recallAt-1e-8&&!b.pending.length&&
+    !b.reaction&&!b.landing&&!b.attack&&!b.cast&&!b.guard&&t.hp){
+  submit(b,'k',{x:0,z:0},'disc-return')
+  processInputs(b,t,f,right)
+ }
  const m=rules.motion,seed=rules.orbit
  const free=!b.reaction&&(!b.guard||!b.id||b.seed)&&!b.landing
  const startPos=b.p.clone(),boosting=b.dash||b.step
@@ -652,6 +810,9 @@ function run(b,t,dt){
   b.groundSpeed.add(v.sub(b.groundSpeed).clampLength(0,accel*dt))
   b.p.addScaledVector(b.groundSpeed,dt)
  }else b.groundSpeed.setScalar(0)
+ if(b.cast?.move.strafe&&!b.cast.fired){
+  b.p.addScaledVector(right,b.cast.side*b.cast.move.strafe*dt)
+ }
  const face=b.attack?.dir||f
  b.base.rotation.y=Math.atan2(face.x,face.z)
  if(up&&!b.guard&&!b.respawn&&canMove&&b.energy>0){
@@ -685,9 +846,10 @@ function updateEffects(dt){
   a.ttl-=dt;a.o.position.addScaledVector(a.v,moving)
   if(a.guard){
    const b=a.guard,t=b===P?E:P
+   if(!b.guard)a.ttl=0
    a.o.position.copy(center(b)).addScaledVector(t.p.clone().sub(b.p).normalize(),2.45)
    a.o.lookAt(center(t));a.o.material.opacity=.24+.14*Math.sin(age*27)
-  }else a.o.material.opacity=Math.max(0,a.ttl/a.life)*.84
+  }else a.o.material.opacity=Math.max(0,a.ttl/a.life)*(a.alpha??.84)
   if(a.r)a.o.scale.setScalar((1-a.ttl/a.life)*a.r)
   if(a.ttl<=0)dispose(a)
  }
@@ -699,6 +861,7 @@ function loseSortie(b){
  b.respawn=rules.match.wait
  if(b===P)resetInput()
  resetGear(b);b.base.visible=b.shadow.visible=false
+ for(const unit of bots)unit.outDisc=null
  for(const a of shots)dispose(a)
  shots.length=0
  if(b.budget)wave(center(b),gold,8)
@@ -715,28 +878,57 @@ function sortieTick(b,t,dt){
  Object.assign(b,{budget,gauge,bestHit,bestDmg,cancels,inv:rules.match.shield})
  b.base.rotation.set(0,Math.atan2(t.p.x-b.p.x,t.p.z-b.p.z),0)
 }
+// Input and rendering stay on the device clock. Carry fractions instead of
+// running a different final collision step at each display refresh rate.
+function advancePlay(dt,elapsed=dt){
+ if(state!=='play'||rotationBlocked)return
+ if(restartIn){frameCarry=0;simulate(elapsed);return}
+ frameCarry+=Math.min(.095,dt)
+ while(frameCarry>=combatStep-1e-9&&state==='play'&&!restartIn){
+  frameCarry=Math.max(0,frameCarry-combatStep)
+  simulate(combatStep)
+ }
+ if(restartIn||state!=='play')frameCarry=0
+}
 function simulate(dt){
- if(holds.size)cancelLostDrags()
+ if(holds.size||stickId!==null)cancelLostDrags()
  if(restartIn){
   restartIn=Math.max(0,restartIn-dt)
   if(restartIn<1e-8)start(true)
   return
  }
  if(freeze>0){freeze=Math.max(0,freeze-dt);return}
+ // Pause the world, including incoming projectiles, cooldowns and the match clock.
+ if(clash?.intro){
+  clash.intro-=dt
+  if(clash.intro<=1e-8){
+   dt=Math.max(0,-clash.intro)
+   clash.intro=0
+   const waited=performance.now()-clash.holdAt
+   for(const h of holds.values()){
+    h.start+=waited;h.repeat+=waited
+    if(h.swordAt!=null)h.swordAt+=waited
+   }
+   lastTap={}
+   beep(460,920,.13)
+   if(dt<1e-8)return
+  }else return
+ }
  combatTime+=dt;matchAge+=dt;time=Math.max(0,rules.limit-matchAge)
  if(!training){sortieTick(P,E,dt);sortieTick(E,P,dt)}
  for(const b of bots)if(!b.respawn)tickTimers(b,dt)
- if(clash)tickClash(dt)
+ if(grapple)tickGrapple(dt)
+ else if(clash)tickClash(dt)
  else{
   if(P.hp)run(P,E,dt)
   if(E.hp)run(E,P,dt)
   for(const b of bots)if(b.cast)updateCast(b,b===P?E:P,dt)
   meleeContact()
  }
- const [cinder,orbit]=bots // Equipment updates continue while the opponent re-enters.
- if(orbit.hp)updateDrones(orbit,cinder,dt)
+ // Only deployed pilots own live equipment, including during enemy re-entry.
+ for(const b of bots)if(b.id===1&&b.hp)updateDrones(b,b===P?E:P,dt)
  updateShots(dt)
- if(cinder.hp)updatePacks(cinder,orbit,dt)
+ for(const b of bots)if(b.id===0&&b.hp)updatePacks(b,b===P?E:P,dt)
  updateEffects(dt)
  if(training){
   if(controller(E)==='ai'&&(!P.hp||!E.hp)){
@@ -748,6 +940,7 @@ function simulate(dt){
  }else{
   for(const b of bots)if(!b.hp&&!b.respawn)loseSortie(b)
   if(P.budget&&E.budget&&time>0)return
+  if(grapple)releaseGrip()
   state='finish';outro=1.35;resetInput();touch.style.display='none'
   beep(scoreOf(P)>scoreOf(E)?420:190,scoreOf(P)>scoreOf(E)?1160:54,.6)
   const target=center(scoreOf(P)>scoreOf(E)?E:P)

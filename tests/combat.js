@@ -10,7 +10,109 @@
  const tick=(n=1)=>{for(let i=0;i<n;i++)simulate(.01)}
  const key=(k,x=0,z=0)=>{queue(k,{x,z});tick()}
  soundOn=false
- test('Force disc needs a new melee command after release',()=>{
+ test('Tuttle sortie, six ordered pairings, swap and COST',()=>{
+  for(const id of [0,1,2])for(const foe of [0,1,2]){
+   if(id===foe)continue
+   menu(id);rival=foe;start(true);tick(2);drawBattle(.02)
+   check(P.id===id&&E.id===foe&&bots.length===2,'pair')
+   for(let i=0;i<3;i++)check(pilotBody(i).base.visible===(i===id||i===foe),'stale rig')
+  }
+  menu(2);start(true);training=false;E.aiFire=E.think=100
+  check(P.cost===3000&&P.energy===110&&P.form==='shell','loadout')
+  P.hp=0;tick();check(P.budget===3000&&P.respawn,'first loss')
+  tick(162);check(P.inv&&P.hp===600&&P.pools.siege.n===1,'new life')
+  P.hp=0;tick();check(!P.budget&&state==='finish','KO')
+  menu(0)
+ })
+ test('Tuttle guard catches one frontal beam, no charge on a miss or rear hit',()=>{
+  fresh(2)
+  const bolt=side=>fireBolt(E,P,center(P).add(new V(0,0,side*4)),E.spec.moves.br,center(P),false)
+  P.pools.siege.n=0;key('o');bolt(-1);tick(5)
+  check(!P.guard&&P.guardCD>4&&P.hp===600&&P.pools.siege.n===1,'guard')
+  bolt(-1);tick(5);check(P.hp===520,'second shot')
+  fresh(2);P.pools.siege.n=0;key('o');tick(87)
+  check(!P.guard&&!P.pools.siege.n,'whiff reward')
+  fresh(2);P.pools.siege.n=0;key('o');bolt(1);tick(5)
+  check(P.hp===520&&!P.pools.siege.n,'rear')
+  menu(0)
+ })
+ test('Tuttle hit branches, ammunition, interruption and reset',()=>{
+  fresh(2);P.pools.siege.n=0;key('k')
+  tick(17);key('k');tick(25);key('k');tick(40)
+  check(E.forced&&E.hits===3&&P.pools.siege.n===1,'slam')
+  fresh(2);key('j');tick(13);key('u');tick(42)
+  check(P.pools.gun.n===6&&P.pools.wings.n===4&&P.cancels===1,'shot cancel')
+  fresh(2);key('l');tick(8);damage(E,P,[50,10,1],'interrupt')
+  check(P.pools.siege.n===1&&!P.cast,'early spend')
+  fresh(2);key('l');tick(42);check(!P.pools.siege.n&&E.forced,'heavy')
+  tick(600);check(P.pools.siege.n===1&&!P.gauge,'reload')
+  menu(0)
+ })
+ test('Four special slots for every loadout, wing shots, side lift and artillery',()=>{
+  for(const spec of Object.values(forms))for(const k of ['i','o','u','l'])
+   check(spec.moves[spec.slots[k]],spec.name+' '+k)
+  fresh();key('o',1);check(P.energy===86,'wing BP');tick(27)
+  check(P.p.x>3&&P.cast.fired===2,'wing')
+  fresh();changeForm(P,'sword');E.p.z=-13;key('i',-1);tick(23)
+  check(P.p.x< -2&&E.hits===1,'flank')
+  fresh();changeForm(P,'blast');key('o');tick(68)
+  check(P.pools.heavy.n===2&&P.cast.fired===4,'barrage pool')
+  fresh();changeForm(P,'core');key('i')
+  check(P.recall?.form==='force'&&P.pools.round.n===58,'escort')
+  menu(0)
+ })
+ test('Shoulder shots stagger, reacquire and stop on interruption',()=>{
+  fresh(2);E.p.z=-23;key('u');tick(18)
+  check(shots.length===1&&P.pools.wings.n===5&&shots[0].o.position.y>4&&!shots[0].beamRound,'first')
+  E.p.x=6;tick(21)
+  check(shots.length===2&&P.pools.wings.n===4&&shots[1].v.x>0&&P.cast.aim.x===6&&shots[1].o.position.x>1.5,'retarget')
+  fresh(2);key('u');tick(17);damage(E,P,[15,0,0],'stop');tick(28)
+  check(P.pools.wings.n===5,'cancelled second')
+  fresh(2);key('j');tick(11);drawBattle(.01)
+  const wrist=P.base.getObjectByName('Wrist_R').getWorldPosition(zero())
+  const muzzle=shots[0].o.position.clone().addScaledVector(shots[0].v,-.01)
+  check(wrist.distanceTo(muzzle)<.85&&muzzle.y<4.6,'palm '+wrist.toArray()+' / '+muzzle.toArray())
+  fresh(2);key('c');tick(137)
+  check(E.forced&&E.hits===12&&P.cast?.key==='sun','sustained laser')
+  menu(0)
+ })
+ test('Grapple armor, timed STEP, punches, shot, slam, timeout and cleanup',()=>{
+  fresh(2);key('i');check(P.energy===82,'rush cost')
+  damage(E,P,[40,0,0],'probe')
+  check(P.hp===560&&armored(P)&&!P.reaction,'armor')
+  tick(82);check(grapple?.b===P,'seize')
+  key('k');tick(45);key('j');tick(46);key('k');tick(47)
+  const hp=E.hp
+  key('k');check(grapple.count===3&&E.hp===hp&&P.pools.gun.n===6,'three followups')
+  key('c');check(!grapple&&E.forced&&E.vy<0&&E.hp<hp,'finish')
+  for(const elapsed of [13,22,23,24,32]){
+   const late=elapsed>=23
+   fresh(2);key('i');tick(elapsed-2)
+   submit(E,'step',{x:1,z:0});tick(59)
+   check(!!grapple!==late,'timing '+elapsed)
+  }
+  fresh(2);key('i');tick(50)
+  check(grapple,'seize reset')
+  tick(502);check(!grapple&&E.reaction==='skid','timeout')
+  const z=E.p.z;tick(95);check(E.reaction==='skid'&&E.p.z<z-4,'slide')
+  tick(8);check(!E.reaction&&!E.inv,'control')
+  fresh(2);key('i');tick(74);damage(E,P,[30,0,0],'interruption')
+  check(!grapple&&P.reaction,'break')
+  fresh(2);key('i');tick(74);menu(0);check(!grapple,'menu')
+ })
+ test('Sweep single launch, full chassis turn, no extra hit or leaked rotation',()=>{
+  fresh();changeForm(P,'sword');key('sweep');tick(41);drawBattle(.01)
+  const yaw=P.base.rotation.y
+  check(E.hp===355&&E.forced&&E.vy>20,'launch')
+  tick(37);drawBattle(.01)
+  check(Math.abs(P.body.rotation.y-Math.PI)<.48&&P.base.rotation.y===yaw,'half turn')
+  tick(34);drawBattle(.01)
+  check(P.body.rotation.y>6.27&&E.p.y>7&&E.hits===1&&E.forced,'finish')
+  tick(42);drawBattle(.01);check(!P.attack&&!P.body.rotation.y,'settle')
+  tick(87);check(!E.p.y,'landing')
+  menu(0)
+ })
+ test('Force disc, early manual or one-second automatic pursuit',()=>{
   fresh();P.p.set(0,0,7);E.p.set(0,0,-7)
   key('i');tick(38)
   check(!P.attack&&!P.cast&&P.p.z===7&&P.energy===100,'automatic pursuit')
@@ -22,7 +124,20 @@
   check(P.pools.disc.n===0&&shots.some(a=>a.m===forms.force.moves.arc),'lost projectile')
   tick(26);check(P.attack?.connected,'thrust missed')
   fresh();key('i');tick(39);key('k')
-  check(P.attack?.key==='n1','ordinary melee after recovery')
+  check(P.attack?.key==='front'&&!P.outDisc,'manual after recovery')
+  tick(85);check(P.serial===2&&!P.attack,'double thrust')
+  fresh();key('i');tick(108)
+  check(!P.attack&&P.outDisc&&!P.outDisc.back,'early auto')
+  const bearing=P.outDisc.o.position.clone().sub(center(P)).setY(0).normalize()
+  E.p.x+=12;tick(2)
+  check(P.attack?.returnThrust&&P.attack.dir.dot(bearing)>.999&&shots.some(a=>a.back),'disc direction')
+  tick(60);check(!P.outDisc&&!shots.length&&P.serial===2,'return cleanup')
+  fresh();key('i');tick(108);key('h');tick()
+  check(P.attack?.returnThrust&&P.serial===2,'unassigned action ate recall')
+  fresh();key('i');tick(44);damage(E,P,[10,0,0],'interrupt');tick(125)
+  check(!P.outDisc&&!P.attack&&!shots.length&&P.serial===1,'interrupted thrust')
+  fresh();key('i');tick(50);key('step',1);tick(114)
+  check(!P.outDisc&&!P.attack&&P.serial===1,'step cancel')
  })
  test('AI reacts to closing rounds, retains reserve and ignores misses',()=>{
   const danger=(side,bp,plan)=>{
@@ -158,6 +273,7 @@
   function meet(){
    fresh();key('k');beginAction(E,P,{k:'k',x:0,z:0});E.attack.age=.01;tick(20)
    check(clash&&P.energy<100&&E.energy<125,'no clash')
+   tick(Math.round(clash.intro*100))
   }
   meet();E.energy=.1;tick();check(!clash&&E.hp<600,'breakthrough')
   meet();const before=P.energy;key('shift')
@@ -334,6 +450,7 @@
   const meet=()=>{
    fresh();queue('k');submit(E,'k');tick(21)
    check(clash&&phaseOf(E)==='clash','shared AI entry')
+   tick(Math.round(clash.intro*100))
   }
   meet();P.energy=E.energy=.1;tick()
   check(!clash&&bots.every(b=>b.reaction==='recoil'&&b.hp===600),'tie')
@@ -446,7 +563,12 @@
  test('clash output sets impact and drain, and simultaneous inputs prefer ND',()=>{
   fresh();changeForm(P,'sword');queue('k');submit(E,'k');tick(21)
   check(clash&&Math.abs(E.energy-(125-(16-E.attack.left)*.75-9*1.55))<1e-6,'impact')
-  tick(10);check(Math.abs(E.energy-(125-(16-E.attack.left)*.75-11.7*1.55))<1e-6,'drain')
+  const before=[combatTime,matchAge,P.energy,E.energy,P.attack.age,E.attack.age]
+  key('shift');submit(E,'step');key('c');tick(97)
+  check(clash.intro>0&&!P.pending.length&&!E.pending.length,'input leaked into intro')
+  check(before.every((v,i)=>v===[combatTime,matchAge,P.energy,E.energy,P.attack.age,E.attack.age][i]),'intro drift')
+  tick();check(!clash.intro&&clash.age===0,'intro duration')
+  tick(10);check(Math.abs(E.energy-(125-(16-E.attack.left)*.75-10.8*1.55))<1e-6,'drain')
   fresh();key('j');tick(12);queue('l');queue('shift',{x:1,z:0});tick(30)
   check(P.epoch===0&&!P.cast&&P.cancels===1&&P.pools.br.n===9,'stale lower priority cancel')
  })

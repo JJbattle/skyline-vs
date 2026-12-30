@@ -31,7 +31,17 @@ function returnButton(h){
 // An interrupted gesture can lose both pointerup and lostpointercapture.
 // Reconcile before accepting a new press and before queued commands execute.
 // Never synthesize a release: that could fire a charged weapon.
+function clearStick(cancel=false){
+ const id=stickId
+ if(id===null)return
+ stickId=null
+ if(grapple)grapple.angle=null
+ if(cancel&&stickDir)delete lastTap[stickDir]
+ joy={x:0,z:0};stickDir='';nub.style.transform=''
+ if(stick.hasPointerCapture(id))stick.releasePointerCapture(id)
+}
 function cancelLostDrags(){
+ if(stickId!==null&&!stick.hasPointerCapture(stickId))clearStick(true)
  for(const [id,h] of holds){
   if(h.target&&!h.target.hasPointerCapture(id))finishHold(id,true)
  }
@@ -44,10 +54,10 @@ function clearWeaponInputs(){
  }
 }
 function resetInput(){
- if(stickId!==null&&stick.hasPointerCapture(stickId))stick.releasePointerCapture(stickId)
+ if(grapple)grapple.angle=null
+ clearStick(true)
  for(const b of bots)if(b.pending)discardInputs(b,'reset')
- keys.clear();lastTap={};stickId=null;joy={x:0,z:0};stickDir='';clearWeaponInputs()
- nub.style.transform=''
+ keys.clear();lastTap={};clearWeaponInputs()
 }
 function axes(){
  let x=joy.x+keys.has('d')-keys.has('a'),z=joy.z+keys.has('w')-keys.has('s'),m=Math.max(1,Math.hypot(x,z))
@@ -64,6 +74,10 @@ function gesture(h,type,now){
  trace(P,{type,k:h.k,zone:h.zone,source:h.id,heldMs:Math.max(0,now-h.start),charge:charge(h,now),...axes()})
 }
 function direction(k,now){
+ if(grapple?.t===P&&stickId===null){
+  const {x,z}=axes()
+  turnStick(x,z);return
+ }
  if(tapped(k,now))queue('step')
 }
 function tapped(k,now){
@@ -85,6 +99,7 @@ function hold(id,k,target,now=performance.now()){
  if(k==='u'&&P.form==='sword')h.swordAt=now
 }
 function swordCharge(h,now=performance.now()){
+ if(clash?.intro)now=clash.holdAt
  return h.swordAt==null?0:clamp((now-h.swordAt)/1000/rules.comboShot.sweepCharge,0,1)
 }
 function releaseSword(h,now){
@@ -92,6 +107,7 @@ function releaseSword(h,now){
  h.swordAt=null
 }
 function charge(h,now=performance.now()){
+ if(clash?.intro)now=clash.holdAt
  const seconds=P?.spec.charge[h.k]
  return seconds&&!h.chord?clamp((now-h.start)/(1000*seconds),0,1):0
 }
@@ -115,7 +131,7 @@ function enterZone(h,zone,now){
 function finishHold(id,cancel=false,now=performance.now()){
  const h=holds.get(id)
  if(!h)return
- if(cancel||state!=='play'||h.blocked){
+ if(cancel||clash?.intro||state!=='play'||h.blocked){
   holds.delete(id);returnButton(h)
   gesture(h,'cancel',now)
   for(let i=P.pending.length-1;i>=0;i--){
@@ -152,7 +168,7 @@ function controls(){
   if(h.blocked)continue
   if(h.candidate!==h.zone&&now-h.entered>=rules.input.primary)enterZone(h,h.candidate,now)
   if(h.k==='space'&&!h.recover)up=true
-  if(h.zone==='u'&&h.candidate==='u'&&P.id&&h.k!=='j'&&!holds.has('j')&&now>=h.repeat&&!P.podWait){
+  if(h.zone==='u'&&h.candidate==='u'&&P.id===1&&h.k!=='j'&&!holds.has('j')&&now>=h.repeat&&!P.podWait){
    if(!P.pending.some(e=>e.k==='u'))queue('u',axes(),h.id)
    h.repeat=now+rules.orbit.podInterval*1000
   }
@@ -166,8 +182,7 @@ onkeydown=e=>{
  if(e.repeat)return
  if(k==='escape')pause()
  else if($('manual'))return
- else if(state==='menu'&&['a','d'].includes(k))menu(1-pick)
- else if(k==='enter'&&study)toggleHatches()
+ else if(state==='menu'&&['a','d'].includes(k))menu((pick+(k==='d'?1:2))%3)
  else if(k==='enter'){if(state==='menu'||state==='end')start(false);else if(state==='pause')pause()}
  else press(k,eventTime(e))
 }
@@ -178,13 +193,27 @@ function joystick(e){
  let scale=Math.min(1,lim/Math.max(dist,.001))
  nub.style.transform='translate('+x*scale+'px,'+(-z*scale)+'px)'
  joy=dist<lim*.22?{x:0,z:0}:{x:x*scale/lim,z:z*scale/lim}
+ if(grapple?.t===P){turnStick(joy.x,joy.z);return}
  let dir=dist<lim*.65?'':Math.abs(x)>Math.abs(z)?x>0?'d':'a':z>0?'w':'s'
  if(dir&&(!stickDir||dir==='w'&&stickDir==='s'))direction(dir,eventTime(e))
  stickDir=dir
 }
-stick.onpointerdown=e=>{if(!playerActive()||stickId!==null)return;stickId=e.pointerId;stick.setPointerCapture(e.pointerId);joystick(e)}
-stick.onpointermove=joystick
-stick.onlostpointercapture=stick.onpointercancel=stick.onpointerup=e=>{if(e.pointerId===stickId){joy={x:0,z:0};stickDir='';stickId=null;nub.style.transform=''}}
+stick.onpointerdown=e=>{
+ cancelLostDrags()
+ if(!playerActive()||stickId!==null)return
+ try{stick.setPointerCapture(e.pointerId)}catch{return}
+ if(!stick.hasPointerCapture(e.pointerId))return
+ stickId=e.pointerId;joystick(e)
+}
+stick.onpointermove=e=>{
+ if(e.pointerId===stickId&&e.buttons===0)clearStick(true)
+ else joystick(e)
+}
+stick.onlostpointercapture=stick.onpointercancel=stick.onpointerup=e=>{
+ if(e.pointerId!==stickId)return
+ if(e.type==='lostpointercapture'&&stick.hasPointerCapture(stickId))return
+ clearStick(e.type!=='pointerup')
+}
 // Both brackets use this rounded outline. Project the whole disc onto the
 // inset outline, so going past a corner still allows sliding along its arc.
 const corner=104,outerRadius=99,arcHeight=300
@@ -217,7 +246,7 @@ function targetAt(x,y,pad){
 }
 function drag(e){
  const h=holds.get(e.pointerId)
- if(!h?.target||h.k==='space')return
+ if(clash?.intro||!h?.target||h.k==='space')return
  // The capture slot and its hit area never move. Retain the initial grab
  // offset, even when the thumb starts off-center or the layout changes.
  const home=h.target.getBoundingClientRect()
@@ -271,6 +300,7 @@ slots.forEach(slot=>{
 // this pointer; the other thumb may still be steering or charging.
 for(const type of ['pointerup','pointercancel']){
  window.addEventListener(type,e=>{
+  if(stickId===e.pointerId&&!stick.contains(e.target))clearStick(true)
   const h=holds.get(e.pointerId)
   if(h?.target&&!h.target.contains(e.target))finishHold(e.pointerId,true,eventTime(e))
  },true)
