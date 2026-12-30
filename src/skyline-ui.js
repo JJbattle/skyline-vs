@@ -9,6 +9,13 @@ const pilots=[
 const roster=[robot(0),robot(1)]
 let bots=roster.slice(),P,E,state='menu',training=false,pick=0,age=0,time=rules.limit,soundOn=true,ac,turned=0,dragStart=null
 let mobile=navigator.maxTouchPoints>0||matchMedia('(pointer:coarse)').matches
+let aiDifficulty='medium'
+function difficultyLabel(){return aiDifficulty==='hard'?'困难':'中等'}
+function toggleDifficulty(){
+ aiDifficulty=aiDifficulty==='hard'?'medium':'hard'
+ txt('difficulty','AI · '+difficultyLabel()+' ⇄')
+ beep(350,560,.1)
+}
 document.body.classList.toggle('mobile',mobile)
 let rotationBlocked=false,gameFullscreen=false,orientationRequested=false
 async function requestLandscape(){
@@ -83,6 +90,7 @@ function switchRival(){
  $('rival').textContent='对手 · '+pilots[rival].name+' ⇄'
 }
 function menu(i=pick,preview=false){
+ lesson=null;clearCoachTargets()
  if(preview)i=2
  if(pick!==i)rival=null
  study=i===2;hatches=false;displayMode=0
@@ -114,7 +122,7 @@ function menu(i=pick,preview=false){
  <section class=bio><div class="code kicker">${pi.code}</div><h1>${pi.name}</h1><div class=tag>${pi.class}</div>
  <p>${pi.desc}</p><div class=stats>${['格斗','射击','机动'].map((n,j)=>'<div>'+n+'<b style="--value:'+pi.ratings[j]*20+'%"></b></div>').join('')}</div>
  <div class=chooser>${pilots.map((q,j)=>`<button ${j===2?'id=study':''} class="pick ${i===j?'on':''}" style="--paint:${['#ea4b31','#1397d6','#ffad53'][j]}" onclick="audio();beep(410,680);menu(${j})" aria-pressed="${i===j}">${q.symbol}${q.name}<small>0${j+1}</small></button>`).join('')}</div></section>
- <div class=options><button class=tool id=rival onclick="switchRival()">对手 · ${pilots[opponent()].name} ⇄</button>${study?'<button class=tool id=hatches aria-pressed=false onclick="toggleHatches()">展开肩甲</button>':''}</div>
+ <div class=options><button class=tool id=difficulty title="切换 AI 难度，困难沿用原强度" onclick="toggleDifficulty()">AI · ${difficultyLabel()} ⇄</button><button class=tool id=rival onclick="switchRival()">对手 · ${pilots[opponent()].name} ⇄</button>${study?'<button class=tool id=hatches aria-pressed=false onclick="toggleHatches()">展开肩甲</button>':''}</div>
  <div class="row startrow"><button class=primary id=go onclick="start(false)">开始对战 ${arrow}</button><button class=minorBtn id=practice onclick="start(true)">自由训练</button></div>
  <div class="drag row">${icon('M5 8l-3 4 3 4m14-8 3 4-3 4M2 12h20')}拖动旋转机体</div>
  <div class=map><span class=code>V0.4　/　试玩</span><div class=row>${icon('M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13zM9 9a3 3 0 1 0 6 0 3 3 0 1 0-6 0')}明德书院 · 运动场</div></div></div>`
@@ -148,13 +156,14 @@ function manual(){
  ['O / 右上','剑战、星环、玄武正面弹开光束'],
  ['Esc / 顶部计时器','暂停、查看招式、重选机体']
  ]
- ui.insertAdjacentHTML('beforeend',`<div id=manual class=shade><section class=sheet><div class="row spread sticky"><h2>操作指南</h2><button class=tool aria-label="关闭" onclick="closeGuide()">${closeIcon}</button></div><p>自动锁定对手。180 秒，双方各 6000 COST。赤焰每次扣 2000，星环和玄武每次扣 3000，耗尽即败。超时按剩余战力折算。手机横屏战斗，左手推摇杆，右手点招式。竖屏时对局暂停，横过手机继续。</p>${rows.map(([a,b])=>'<div class=line><b>'+a+'</b><span>'+b+'</span></div>').join('')}<h3>拼刀</h3><p>碰刃后有 1 秒特写。等「可操作」出现再双击推进或按 Shift 脱离，消耗 18 BP。赤焰也可松开已蓄满的射击，花 30 BP 分离反击。</p><h3>跨区蓄力</h3><p>按住射击，滑入格斗或任一括号区域即可出招。离开再进入可重复输入，松开时释放已蓄满的招式。绿锁无追踪，红锁有追踪，青色提示可续招，橙色「可被反击」表示对手可能先恢复。拖动射击或格斗按钮，圆心进入括号上半部出特格，下半部出特射。进入括号立即提交，拖到推进键可高速推进。越界后可沿弧滑动，松手归位。特格区、拖动键和右上对应武装同时亮金表示已选中，冷却仍看读数。空槽无招式。训练设置中可开启指令记录，查看出招结果。</p><h3>赤焰 · 三态换装</h3><p>选机页点击预览切换外观。赤焰以空战出击。空战左上投镖，出手满 1 秒向飞镖突刺收回。提前按格斗则立即突刺对手。受击、换装或改出别招会取消自动追击。右上横移后振翼回射，左下发射光束经盾折射，右下分体错身开火。射击蓄满 2 秒松开，分离为核心。左下召回空战，左上同时打出两发掩护弹召回空战，右上召回剑战，右下召回炮战。首次投送需 1 秒，之后从停放点飞回。炮战点格斗发射双弹，长按蓄满可照射。右上轮次炮击与主射共用重炮弹药。剑战横推方向加左上可绕侧突进上挑。剑战按住 U 或从格斗拖到左下，投镖定身，断界蓄满后松开，合刃上挑后全身旋转一周。拼刀时松开蓄满的射击可花 30 BP 分离反击。</p><h3>星环 · 游击</h3><p>射击蓄满 1.5 秒释放连结光束。格斗拖入左下停留连续部署浮游单元，摇杆回中时随射击联动，有方向时自主追射。按住 J 再按 U，或从射击拖到左下，消耗 5 枚浮游弹连射，射击蓄满后松手。常态接连结光束，星燃接彩虹大炮。星燃每轮自动瞬身一次。50 秒后右下开启 5 秒星燃。格斗命中接前格，推进中前格可双刺。</p><h3>玄武 · 重装反击</h3><p>点射击从手掌开火，按住 1.8 秒松开从腹部持续照射。格斗连按三次出拳。左下 U 双肩先后发射追击实弹，右下 L 破城炮。右上 O 归甲弹开首枚正面光束弹，或坠山命中，均能补回破城炮。</p><h3>镇岳擒抱</h3><p>左上 I 消耗 28 BP 霸体冲锋。目标在抓取前最后 0.25 秒垫步可避开。抓住后 5 秒内点射击或格斗，最多追加三击，长按射击蓄满松开使对方强制落地。被抓时沿摇杆外圈连续转动，每圈减 1 秒，键盘可依次按方向键。时间归零后后滑 1 秒。</p><h3>倒地与起身</h3><p>倒地值达 5 强制倒地，无法受身。起身保护中可以移动，主动出招会立即结束保护。</p><button class=primary onclick="closeGuide()">知道了</button></section></div>`)
+ ui.insertAdjacentHTML('beforeend',`<div id=manual class=shade><section class=sheet><div class="row spread sticky"><h2>操作指南</h2><button class=tool aria-label="关闭" onclick="closeGuide()">${closeIcon}</button></div><p>初次游玩可选「自由训练 → 出招教程」，跟随提示练习。选机页点「AI · 中等」可切换到困难，困难保留原来的强度。</p><p>自动锁定对手。180 秒，双方各 6000 COST。赤焰每次扣 2000，星环和玄武每次扣 3000，耗尽即败。超时按剩余战力折算。手机横屏战斗，左手推摇杆，右手点招式。竖屏时对局暂停，横过手机继续。</p>${rows.map(([a,b])=>'<div class=line><b>'+a+'</b><span>'+b+'</span></div>').join('')}<h3>拼刀</h3><p>碰刃后有 1 秒特写。等「可操作」出现再双击推进或按 Shift 脱离，消耗 18 BP。赤焰也可松开已蓄满的射击，花 30 BP 分离反击。</p><h3>跨区蓄力</h3><p>按住射击，滑入格斗或任一括号区域即可出招。离开再进入可重复输入，松开时释放已蓄满的招式。绿锁无追踪，红锁有追踪，青色提示可续招，橙色「可被反击」表示对手可能先恢复。拖动射击或格斗按钮，圆心进入括号上半部出特格，下半部出特射。进入括号立即提交，拖到推进键可高速推进。越界后可沿弧滑动，松手归位。特格区、拖动键和右上对应武装同时亮金表示已选中，冷却仍看读数。空槽无招式。训练设置中可开启指令记录，查看出招结果。</p><h3>赤焰 · 三态换装</h3><p>选机页点击预览切换外观。赤焰以空战出击。空战左上投镖，出手满 1 秒向飞镖突刺收回。提前按格斗则立即突刺对手。受击、换装或改出别招会取消自动追击。右上横移后振翼回射，左下发射光束经盾折射，右下分体错身开火。射击蓄满 2 秒松开，分离为核心。左下召回空战，左上同时打出两发掩护弹召回空战，右上召回剑战，右下召回炮战。首次投送需 1 秒，之后从停放点飞回。炮战点格斗发射双弹，长按蓄满可照射。右上轮次炮击与主射共用重炮弹药。剑战横推方向加左上可绕侧突进上挑。剑战按住 U 或从格斗拖到左下，投镖定身，断界蓄满后松开，合刃上挑后全身旋转一周。拼刀时松开蓄满的射击可花 30 BP 分离反击。</p><h3>星环 · 游击</h3><p>射击蓄满 1.5 秒释放连结光束。格斗拖入左下停留连续部署浮游单元，摇杆回中时随射击联动，有方向时自主追射。按住 J 再按 U，或从射击拖到左下，消耗 5 枚浮游弹连射，射击蓄满后松手。常态接连结光束，星燃接彩虹大炮。星燃每轮自动瞬身一次。50 秒后右下开启 5 秒星燃。格斗命中接前格，推进中前格可双刺。</p><h3>玄武 · 重装反击</h3><p>点射击从手掌开火，按住 1.8 秒松开从腹部持续照射。格斗连按三次出拳。左下 U 双肩先后发射追击实弹，右下 L 破城炮。右上 O 归甲弹开首枚正面光束弹，或坠山命中，均能补回破城炮。</p><h3>镇岳擒抱</h3><p>左上 I 消耗 28 BP 霸体冲锋。目标在抓取前最后 0.25 秒垫步可避开。抓住后 5 秒内点射击或格斗，最多追加三击，长按射击蓄满松开使对方强制落地。被抓时沿摇杆外圈连续转动，每圈减 1 秒，键盘可依次按方向键。时间归零后后滑 1 秒。</p><h3>倒地与起身</h3><p>倒地值达 5 强制倒地，无法受身。起身保护中可以移动，主动出招会立即结束保护。</p><button class=primary onclick="closeGuide()">知道了</button></section></div>`)
 }
 function closeGuide(){$('manual')?.remove()}
 // Role changes apply together so neither side gets a free action when switching.
 function trainingTools(exitOnly=false){
  return `<div id=trainingTools class="${exitOnly?'exitOnly':''}">
- <button id=settings onclick="openSettings()">${icon('M4 7h6m4 0h6M4 17h10m4 0h2M10 4v6h4V4zM14 14v6h4v-6z')}训练设置</button>
+ ${exitOnly?'':`<button id=lessons onclick="openLessons()">${icon('M3 5q4-2 9 0 5-2 9 0v15q-5-2-9 0-5-2-9 0zM12 5v15')}${lesson?'课程目录':'出招教程'}</button>
+ ${lesson?'<button id=stopLesson onclick="start(true)">结束教学</button>':'<button id=settings onclick="openSettings()">'+icon('M4 7h6m4 0h6M4 17h10m4 0h2M10 4v6h4V4zM14 14v6h4v-6z')+'训练设置</button>'}`}
  <button id=leave onclick="menu()" aria-label="退出训练">${icon('M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5')}退出</button></div>`
 }
 function openSettings(){
@@ -164,14 +173,15 @@ function openSettings(){
  const tools=$('trainingTools')
  tools.classList.add('exitOnly')
  ui.append(tools)
- const next={...practiceOptions}
+ const next={...practiceOptions,hard:aiDifficulty==='hard'}
  const choice=(id,title,off,on)=>`<div class=choice><span>${title}</span>
  ${[off,on].map((label,i)=>`<button data-option="${id}" data-value="${i}" aria-pressed="${next[id]===!!i}">${label}</button>`).join('')}</div>`
  ui.insertAdjacentHTML('beforeend',`<div class=shade id=practicePanel><section class=sheet role=dialog aria-label="训练设置">
  <div class="row spread"><h2>训练设置</h2><button class=tool aria-label="关闭" onclick="closeSettings()">${closeIcon}</button></div>
- ${choice('playerAI','我方','玩家','AI')}${choice('enemyAI','敌方','木桩','AI')}${choice('debug','指令记录','关闭','开启')}
+ ${choice('playerAI','我方','玩家','AI')}${choice('enemyAI','敌方','木桩','AI')}${choice('hard','AI 难度','中等','困难')}${choice('debug','指令记录','关闭','开启')}
  <button class=primary id=apply>继续训练</button></section></div>`)
- const changed=()=>['playerAI','enemyAI'].some(k=>next[k]!==practiceOptions[k])
+ const changed=()=>['playerAI','enemyAI'].some(k=>next[k]!==practiceOptions[k])||
+  (next.playerAI||next.enemyAI)&&next.hard!==(aiDifficulty==='hard')
  for(const option of $('practicePanel').querySelectorAll('[data-option]'))option.onclick=()=>{
   const key=option.dataset.option
   next[key]=option.dataset.value==='1'
@@ -180,7 +190,8 @@ function openSettings(){
  }
  $('apply').onclick=()=>{
   const restart=changed()
-  Object.assign(practiceOptions,next)
+  aiDifficulty=next.hard?'hard':'medium'
+  for(const k of Object.keys(practiceOptions))practiceOptions[k]=next[k]
   if(restart)start(true)
   else closeSettings()
  }
@@ -210,11 +221,12 @@ function drawInputLog(){
  txt('inputLog',['当前区域　'+(active||'—'),...lines].join('\n'))
 }
 function hud(){
+ clearCoachTargets()
  const manualControl=controller(P)==='player'&&!restartIn
- const role={player:'1P',dummy:'木桩',ai:'CPU'}
- ui.innerHTML=`<section id=hud class="${training?'practice':''}">
+ const role={player:'1P',dummy:'木桩',ai:'AI '+difficultyLabel()}
+ ui.innerHTML=`<section id=hud class="${training?'practice':''}${lesson?' coaching':''}">
  ${training?trainingTools():''}
- ${training&&practiceOptions.debug?'<div id=inputLog></div>':''}
+ ${lesson?coachMarkup():training&&practiceOptions.debug?'<div id=inputLog></div>':''}
  <div id=impact></div><div class=health>${[P,E].map((b,i)=>`${i?'<button id=pause onclick="pause()" aria-label="暂停">'+icon('M8 5v14m8-14v14')+'<span id=clock></span></button>':''}<div class=life style="--col:${i?'#ff6156':'#5cf5ec'}"><div class=row><span class=code>${role[controller(b)]}</span>${pilots[b.id].name}<small id=cost${i} style="margin-left:6px;color:#ffe090"></small><strong id=hp${i}></strong></div><div class=track><b id=lag${i}></b><i id=bar${i}></i></div></div>`).join('')}</div>
  <div id=lock><svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="2.7"><path d="M30 8A46 46 0 0 0 8 30M8 70A46 46 0 0 0 30 92M70 92A46 46 0 0 0 92 70M92 30A46 46 0 0 0 70 8M0 50h12m76 0h12M50 0v12m0 76v12"/></svg><small></small></div>
  <div id=feedback></div><div id=callout></div><div id=meters><div id=form></div><div id=move></div><div id=reload class=minor></div></div>
@@ -309,6 +321,7 @@ function drawHud(){
   prone:P.forced?'强制倒地':'倒地 · 推进起身',rising:'起身',stagger:'硬直',recoil:'硬直',landing:'落地硬直'}
  txt('move',status[phaseOf(P)]||(P.inv?'保护 '+P.inv.toFixed(1)+'s':P.message>0?P.label:''))
  drawLoadout()
+ if(lesson)drawCoach()
  const intro=countdown||(!training&&!clash&&matchAge<.78)
  $('callout').classList.toggle('intro',!!intro&&!grapple)
  $('hud').classList.toggle('duel',!!clash)
@@ -332,7 +345,7 @@ function drawHud(){
   message=clash.intro?'拼刀　'+bp+'　'+clash.intro.toFixed(1)+'s':'可操作　'+bp+'　'+hint
  }
  else if(intro)message='SHIT!'
- else if(training&&matchAge<.78)message='自由训练'
+ else if(training&&!lesson&&matchAge<.78)message='自由训练'
  else if(P.down)message=P.reaction==='rising'?'起身':P.forced?'强制倒地':'击倒'
  txt('callout',message)
  const pursuit=P.outDisc

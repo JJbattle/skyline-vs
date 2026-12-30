@@ -4,10 +4,14 @@ let fx=[],shots=[],freeze=0,shake=0,matchAge=0,combatTime=0
 const combatStep=.01
 let frameCarry=0,clash=null,countdown=0,outro=0,restartIn=0
 const practiceOptions={playerAI:false,enemyAI:false,debug:false}
+let lesson=null
 function controller(b){
+ if(training&&lesson)return b===P?'player':'dummy'
  if(b===P)return training&&practiceOptions.playerAI?'ai':'player'
  return training&&!practiceOptions.enemyAI?'dummy':'ai'
 }
+// Simulations without the menu keep the original decision policy.
+function mediumAI(){return typeof aiDifficulty!=='undefined'&&aiDifficulty==='medium'}
 function playerActive(){
  return state==='play'&&!clash?.intro&&!rotationBlocked&&!restartIn&&P.hp>0&&controller(P)==='player'
 }
@@ -57,11 +61,13 @@ function init(b,z){
   chainTime:0,hits:0,sum:0,bestHit:0,bestDmg:0,cancels:0,scale:1,downValue:0,
   gauge:0,seed:0,podWait:0,epoch:0,message:0,label:'',vector:zero(),push:zero(),
   walk:0,strafe:0,velocity:zero(),side:1,orbitSide:1,opener:true,alert:0,evadeAt:0,chainAt:0,think:0,plan:0,jump:0,aiFire:0,prevTip:null,lockBP:0,aiChange:b.id===2?0:8,aiCharge:0})
+ if(state!=='menu'&&controller(b)==='ai'&&mediumAI())b.aiFire=.22
  clearReaction(b);b.energy=b.maxBP
  changeForm(b,['force','orbit','shell'][b.id])
  b.base.visible=b.shadow.visible=true;b.p.set(0,0,z);b.base.rotation.set(0,z>0?Math.PI:0,0);b.pose()
 }
-function start(practice=false){
+function start(practice=false,drill=null){
+ lesson=practice?drill:null
  resetInput();clearFx();audio();beep(210,810,.32);training=practice
  for(const b of bots)b.base.visible=b.shadow.visible=false
  study=false
@@ -72,6 +78,7 @@ function start(practice=false){
  requestLandscape()
  const z=practice?rules.trainingSpawn:rules.spawn
  init(P,z);init(E,-z)
+ if(lesson?.course.seed)P.gauge=rules.orbit.seed
  camDir.set(0,0,-1);hud();drawHud();camera(1);syncLayout()
 }
 function note(b,label,t=.62){b.message=t;b.label=label}
@@ -528,7 +535,7 @@ function tickClash(dt){
   if(controller(P)==='player')controls()
   for(const b of bots){
    const t=b===P?E:P
-   if(controller(b)==='ai'&&clash.age>cfg.aiEscape&&b.energy>=cfg.escape&&b.energy<t.energy)submit(b,'shift')
+   if(controller(b)==='ai'&&clash.age>cfg.aiEscape+(mediumAI()?.55:0)&&b.energy>=cfg.escape&&b.energy<t.energy)submit(b,'shift')
   }
  }
  for(const b of bots){
@@ -605,6 +612,7 @@ function dangerTo(b,t){
  return threat
 }
 function aiInput(b,t,dt,d){
+ const medium=mediumAI()
  const free=!b.attack&&!b.cast&&!b.guard&&!b.step&&!b.dash&&!b.landing&&!b.pending.length
  if(!b.think){
   b.think=.43+Math.random()*.49
@@ -621,14 +629,19 @@ function aiInput(b,t,dt,d){
  if(wall&&(b.p.z*(t.p.x-b.p.x)-b.p.x*(t.p.z-b.p.z))*b.orbitSide>0)b.orbitSide*=-1
  let x=b.orbitSide*(d>desired+6?.47:.78),z=d>desired+3?1:d<desired-3?-.72:0,k
  if(wall&&z<0)z=0
+ // Leave a punish window after recovery and a chance to move on wake-up.
+ if(medium){
+  x*=.68
+  if(!free||b.reaction||t.down||t.inv>.15)b.aiFire=Math.max(b.aiFire,.36)
+ }
  if(b.reaction){
-  if(b.reaction==='launch'&&b.hurtAge>=rules.hurt.techAfter&&b.plan>.45)submit(b,'recover',{x,z})
+  if(b.reaction==='launch'&&b.hurtAge>=rules.hurt.techAfter&&b.plan>(medium?.8:.45))submit(b,'recover',{x,z})
   return {x:0,z:0}
  }
  if(b.form==='shell'&&!b.aiChange)b.aiCharge=Math.min(b.spec.charge.j,b.aiCharge+dt)
  // Player charge survives target knockdown, but breaks on the charging pilot's own hit.
  if(!b.id&&!b.aiChange&&b.spec.charge.j&&!b.aiFollow)b.aiCharge=Math.min(b.spec.charge.j,b.aiCharge+dt)
- if(!b.id&&!b.aiFollow&&!b.link&&b.form!=='core'&&b.aiCharge>=rules.pack.charge&&free&&t.hp&&
+ if(!b.id&&!b.aiFollow&&!b.link&&b.form!=='core'&&b.aiCharge>=rules.pack.charge&&free&&t.hp&&(!medium||!b.aiFire)&&
     (t.down||t.inv>.15||d>17||t.reaction||b.aiFire===0)){
   b.aiCharge=0;b.aiChange=10;submit(b,'c')
   return {x,z}
@@ -640,8 +653,8 @@ function aiInput(b,t,dt,d){
   if(choice)submit(b,choice,{x,z})
   return {x,z}
  }
- // Orbit can spend boost to break a ranged action and evade the grab on its late cue.
- if(b.form==='orbit'&&armored(t)&&d<19&&t.attack.move.wind-t.attack.age<.19&&
+ // Reserve matchup-specific reads for hard. Medium uses the common threat checks below.
+ if(!medium&&b.form==='orbit'&&armored(t)&&d<19&&t.attack.move.wind-t.attack.age<.19&&
     t.attack.age<t.attack.move.wind&&b.plan>.54&&b.energy>27&&!b.guard&&!b.step&&!b.dash&&
     !b.pending.length&&!b.landing&&combatTime>=b.evadeAt){
   submit(b,'step',{x:b.orbitSide,z:-.3});b.evadeAt=combatTime+.82
@@ -649,7 +662,7 @@ function aiInput(b,t,dt,d){
  }
  // A visible pod formation gives a heavy pilot time to cut tracking.
  // Wait for the fan to open and keep enough BP for a second defensive action.
- if(b.form==='shell'&&t.form==='orbit'&&t.hp&&d<37&&b.plan>.52&&
+ if(!medium&&b.form==='shell'&&t.form==='orbit'&&t.hp&&d<37&&b.plan>.52&&
     !b.attack&&!b.guard&&!b.step&&!b.dash&&!b.landing&&!b.pending.length&&
     (!b.cast||b.cast.fired)&&b.energy>=rules.motion.step*2&&combatTime>=b.evadeAt&&
     t.drones.some(d=>d.mode==='volley'&&d.age>=.22&&d.age<rules.comboShot.first&&d.o.visible)){
@@ -657,7 +670,7 @@ function aiInput(b,t,dt,d){
   return {x:b.orbitSide,z:0}
  }
  // Strafe out of a visible pack launch or incoming disc before committing to a punch.
- if(b.form==='shell'&&t.hp&&!t.down&&d<21&&!b.attack&&!b.guard&&!b.pending.length&&!b.step&&!b.dash&&
+ if(!medium&&b.form==='shell'&&t.hp&&!t.down&&d<21&&!b.attack&&!b.guard&&!b.pending.length&&!b.step&&!b.dash&&
     !b.landing&&b.energy>=rules.motion.step+7&&combatTime>=b.evadeAt){
   const detach=t.cast?.key==='detach'&&t.cast.age>=.065
   const charge=t.cast?.key==='heavy'&&t.cast.age>.12&&!t.cast.fired
@@ -669,7 +682,7 @@ function aiInput(b,t,dt,d){
    return {x:b.orbitSide,z:0}
   }
  }
- if(b.form==='force'&&!b.link&&!b.aiChange&&b.aiCharge>.8&&d<14&&t.attack&&t.attack.age<t.attack.move.wind&&free&&
+ if(!medium&&b.form==='force'&&!b.link&&!b.aiChange&&b.aiCharge>.8&&d<14&&t.attack&&t.attack.age<t.attack.move.wind&&free&&
     b.energy>40&&combatTime>b.evadeAt&&t.attack.age>.086){
   submit(b,'step',{x:b.orbitSide,z:-.35});b.evadeAt=combatTime+1
   return {x,z}
@@ -677,6 +690,7 @@ function aiInput(b,t,dt,d){
  if(!t.hp||t.down||t.inv>.15){b.aiFollow=null;b.alert=0;return {x,z}}
  // Keep confirmed combos ahead of defense. A miss cannot trigger a follow-up.
  if(b.link){
+  if(medium&&(b.link.stage>=2||b.link.age-b.link.lastHit<.15))return {x:0,z:0}
   const edges=b.spec.links[b.link.key]
   if(!b.pending.length&&combatTime>=b.chainAt){
    const e=edges[Math.floor(b.plan*edges.length)]
@@ -697,12 +711,12 @@ function aiInput(b,t,dt,d){
  if(b.id===1&&!b.aiChange&&b.spec.charge.j)b.aiCharge+=dt
  // Same release and follow-up windows as manual play.
  if(b.cast?.key==='arc'&&b.cast.fired&&b.cast.age>b.cast.move.wind+.095&&
-    !b.pending.length&&d<17&&b.energy>18&&b.plan>.3){
+    !b.pending.length&&d<17&&b.energy>18&&b.plan>(medium?.76:.3)){
   submit(b,'k',{x:0,z:1})
   return {x:0,z:1}
  }
  // Fire the side pair after the shoulder round leaves, including on a dodge.
- if(b.form==='shell'&&d>10&&b.cast?.key==='gun'&&b.cast.fired&&!b.pending.length&&
+ if((!medium||b.plan>.72)&&b.form==='shell'&&d>10&&b.cast?.key==='gun'&&b.cast.fired&&!b.pending.length&&
     b.cast.age>b.cast.move.wind+.07&&b.pools.wings.n>=2){
   submit(b,'u',{x,z});return {x,z}
  }
@@ -712,11 +726,11 @@ function aiInput(b,t,dt,d){
   const lunge=t.attack&&t.attack.age<t.attack.move.wind&&
     (t.attack.key==='grab'?d<18&&t.attack.move.wind-t.attack.age<.25:d<12)
   b.alert=threat||lunge?b.alert+dt:0
-  if(b.alert>.092&&b.plan>.16){
+  if(medium?b.alert>.205&&b.plan>.48:b.alert>.092&&b.plan>.16){
    const guard=threat?.beam&&b.spec.slots.o==='parry'&&!b.guardCD&&
      (b.energy<28||b.plan>.64||b.form==='shell'&&!b.pools.siege.n)
    if(guard||b.energy>=boostCost(b,rules.motion.step)+8){
-    b.alert=0;b.evadeAt=combatTime+.87;b.aiFire=.17
+    b.alert=0;b.evadeAt=combatTime+(medium?1.55:.87);b.aiFire=medium?Math.max(.48,b.aiFire):.17
     submit(b,guard?'o':'step',{x:b.orbitSide,z:0})
     return {x:b.orbitSide,z:0}
    }
@@ -755,7 +769,7 @@ function aiInput(b,t,dt,d){
   k=b.id&&b.plan<.23&&has('i')?'i':'k'
   if(b.plan>.46){x=0;z=0}
  }else if(b.id===1&&b.drones.filter(p=>!p.mode).length>=rules.comboShot.count&&
-    b.pools.pod.n>=rules.comboShot.count&&!b.podWait&&redLock(b,t)&&(b.seed||b.plan<.4)){
+    b.pools.pod.n>=rules.comboShot.count&&!b.podWait&&redLock(b,t)&&(b.seed||b.plan<(medium?.2:.4))){
   submit(b,'u',{x,z},'volley')
   return {x,z}
  }else if(redLock(b,t)){
@@ -764,7 +778,7 @@ function aiInput(b,t,dt,d){
   k=choices.find(slot=>has(slot)&&!(b.id&&slot==='u'&&b.podWait))
  }
  if(k)submit(b,k,{x,z})
- b.aiFire=!k?.1:b.form==='shell'?.31+Math.random()*.23:.37+Math.random()*.42
+ b.aiFire=!k?.1:medium?1.08+Math.random()*.42:b.form==='shell'?.31+Math.random()*.23:.37+Math.random()*.42
  return {x,z,up:b.jump>0}
 }
 function tickTimers(b,dt){
@@ -931,6 +945,7 @@ function simulate(dt){
  for(const b of bots)if(b.id===0&&b.hp)updatePacks(b,b===P?E:P,dt)
  updateEffects(dt)
  if(training){
+  if(lesson)tickLesson()
   if(controller(E)==='ai'&&(!P.hp||!E.hp)){
    resetInput();restartIn=rules.trainingRestart;touch.style.display='none';$('keys').hidden=true
   }else if(controller(E)==='dummy'&&!E.chainTime&&E.hp<600){

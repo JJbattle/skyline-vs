@@ -126,7 +126,9 @@ html,body{overscroll-behavior:none;-webkit-touch-callout:none}
 #leave svg{color:#ffb9aa}
 #trainingTools button:active{background:#175b7a}
 #trainingTools.exitOnly{top:var(--top);z-index:3;--tool-h:clamp(32px,8vh,44px)}
-#trainingTools.exitOnly #settings{display:none}
+#trainingTools.exitOnly button:not(#leave){display:none}
+#trainingTools #lessons{color:var(--y);border-color:#fada65a8}
+#trainingTools #lessons svg{color:inherit}
 #hud.practice #loadout{top:calc(var(--toolbar-y) + var(--tool-h) + 5px)}
 #practicePanel{z-index:2}
 #practicePanel .sheet{width:min(90vw,390px);padding:clamp(10px,3vh,22px) 18px;max-height:97vh}
@@ -155,6 +157,47 @@ html,body{overscroll-behavior:none;-webkit-touch-callout:none}
 #hud.duel #callout.grip{top:14%;font-size:clamp(11px,1.72vw,21px);white-space:nowrap}
 #hud #callout.grip{top:15%;font-size:clamp(12px,1.8vw,22px);color:#fff3cd;background:#0a2033e8;letter-spacing:.02em;padding:.35em .8em .55em;clip-path:polygon(4% 0,100% 0,96% 100%,0 100%)}
 #callout.grip:after{content:'';position:absolute;bottom:0;left:0;width:var(--time);height:3px;background:#ffbc55}
+.options #difficulty{color:var(--c);border-color:#60f8ed88}
+@media(max-width:374px){.options .tool{padding-inline:5px;font-size:11px}}
+#lessonPanel{z-index:2}
+#lessonPanel .sheet{width:min(96vw,770px);max-height:96vh;padding:clamp(10px,3vh,24px) clamp(14px,2.1vw,28px)}
+#lessonPanel h2{font-size:clamp(18px,4.5vh,27px)}
+#lessonPanel #trainingTools{position:static;--tool-h:32px;margin-left:auto}
+#lessonPanel .row .tool{order:1}
+#lessonPanel .tool{height:32px;width:36px;padding:0}
+#lessonPanel p{margin:5px 0 0;line-height:1.35;font-size:clamp(11px,1.6vw,14px)}
+.courseList{display:grid;grid-template-columns:1fr 1fr;gap:2vw}
+.courseList h3{margin:clamp(6px,1.8vh,15px) 0 5px;font-size:clamp(13px,1.75vw,17px)}
+.course{width:100%;justify-content:flex-start;text-align:left;gap:.7em;padding:.5em .6em;margin-top:4px;font-size:clamp(12px,1.6vw,16px);border-left:3px solid #448baa;background:#284563b8}
+.course b{font:italic 900 1.15em Arial;color:#86bfdc}
+.course svg{margin-left:auto;color:#94cbe3}
+.course small{display:block;color:#c8daee;font-weight:500;line-height:1.4;margin-top:.18em}
+.course b.passed{color:var(--c)}
+.course:hover,.course:focus-visible,.course[aria-current=true]{border-color:var(--y);background:#285878}
+@media(max-width:520px){.courseList{grid-template-columns:1fr}}
+@media(max-height:400px){.course{padding:.36em .5em}.course small{font-size:11px}.courseList h3{margin-block:6px 2px}}
+#coach{position:absolute;left:50%;transform:translateX(-50%);bottom:var(--bt);display:flex;align-items:center;gap:6px;border-left:4px solid var(--c);background:linear-gradient(110deg,#07162af7,#112c46f5);padding:7px 9px;min-width:min(350px,45vw);font-size:clamp(13px,1.3vw,21px);box-shadow:0 4px 10px #05152e44}
+#coachText{flex:1;line-height:1.34}
+#coach small{display:block;color:var(--c);font-size:.85em}
+#coach strong{display:block;margin-top:.15em}
+#coach button{height:clamp(32px,8.8vh,44px);padding:0 .6em;background:#355476;border-radius:3px}
+#coach #nextLesson{background:var(--y);color:#0b213b}
+#coach button[hidden]{display:none}
+#coach[data-status=retry]{border-color:#ffaf69}
+#retryLesson span,#coach[data-status=retry] #retryLesson svg{display:none}
+#coach[data-status=retry] #retryLesson span{display:inline}
+#coach[data-status=retry] #retryLesson{color:#141f32;background:#ffcf8f}
+#coach[data-status=retry] strong{color:#ffd39e}
+#coach[data-status=passed] strong{color:var(--y)}
+#stick.coachTarget,#buttons .slot-key.coachTarget{outline:3px dashed var(--y);outline-offset:3px;box-shadow:0 0 13px 4px #ffc74985}
+.arc path.coachTarget:not(.focus){stroke:var(--y);stroke-width:9;stroke-dasharray:20 7}
+@media(max-width:960px){#hud.coaching #keys{display:none}#hud.coaching #meters{display:none}}
+body.mobile #hud.coaching #meters{display:none}
+body.mobile #coach{--left-pad:calc(max(4vw,env(safe-area-inset-left) + 10px) + 2.62 * var(--pad) + 12px);--right-pad:calc(max(3vw,env(safe-area-inset-right) + 10px) + 4.12 * var(--pad) + 12px);
+ left:var(--left-pad);right:var(--right-pad);transform:none;margin:auto;min-width:0;max-width:500px;font-size:clamp(12px,1.85vw,19px)}
+@media(max-height:410px){#coach{padding:5px 6px;gap:4px}#coach button{padding-inline:.45em}#coach small{font-size:11px}}
+@media(max-width:760px){#trainingTools button{padding:0 .52em}#trainingTools button svg{display:none}}
+@media(orientation:landscape) and (max-height:365px){.options{top:calc(var(--top) + 39px)}.options .tool{height:28px}}
 </style></head>
 <body><main id=ui><div class=shade>机体整备中…</div></main>
 <div id=touch><div id=stick><div id=nub></div></div><div id=buttons>
@@ -1611,6 +1654,13 @@ const pilots=[
 const roster=[robot(0),robot(1)]
 let bots=roster.slice(),P,E,state='menu',training=false,pick=0,age=0,time=rules.limit,soundOn=true,ac,turned=0,dragStart=null
 let mobile=navigator.maxTouchPoints>0||matchMedia('(pointer:coarse)').matches
+let aiDifficulty='medium'
+function difficultyLabel(){return aiDifficulty==='hard'?'困难':'中等'}
+function toggleDifficulty(){
+ aiDifficulty=aiDifficulty==='hard'?'medium':'hard'
+ txt('difficulty','AI · '+difficultyLabel()+' ⇄')
+ beep(350,560,.1)
+}
 document.body.classList.toggle('mobile',mobile)
 let rotationBlocked=false,gameFullscreen=false,orientationRequested=false
 async function requestLandscape(){
@@ -1685,6 +1735,7 @@ function switchRival(){
  $('rival').textContent='对手 · '+pilots[rival].name+' ⇄'
 }
 function menu(i=pick,preview=false){
+ lesson=null;clearCoachTargets()
  if(preview)i=2
  if(pick!==i)rival=null
  study=i===2;hatches=false;displayMode=0
@@ -1716,7 +1767,7 @@ function menu(i=pick,preview=false){
  <section class=bio><div class="code kicker">${pi.code}</div><h1>${pi.name}</h1><div class=tag>${pi.class}</div>
  <p>${pi.desc}</p><div class=stats>${['格斗','射击','机动'].map((n,j)=>'<div>'+n+'<b style="--value:'+pi.ratings[j]*20+'%"></b></div>').join('')}</div>
  <div class=chooser>${pilots.map((q,j)=>`<button ${j===2?'id=study':''} class="pick ${i===j?'on':''}" style="--paint:${['#ea4b31','#1397d6','#ffad53'][j]}" onclick="audio();beep(410,680);menu(${j})" aria-pressed="${i===j}">${q.symbol}${q.name}<small>0${j+1}</small></button>`).join('')}</div></section>
- <div class=options><button class=tool id=rival onclick="switchRival()">对手 · ${pilots[opponent()].name} ⇄</button>${study?'<button class=tool id=hatches aria-pressed=false onclick="toggleHatches()">展开肩甲</button>':''}</div>
+ <div class=options><button class=tool id=difficulty title="切换 AI 难度，困难沿用原强度" onclick="toggleDifficulty()">AI · ${difficultyLabel()} ⇄</button><button class=tool id=rival onclick="switchRival()">对手 · ${pilots[opponent()].name} ⇄</button>${study?'<button class=tool id=hatches aria-pressed=false onclick="toggleHatches()">展开肩甲</button>':''}</div>
  <div class="row startrow"><button class=primary id=go onclick="start(false)">开始对战 ${arrow}</button><button class=minorBtn id=practice onclick="start(true)">自由训练</button></div>
  <div class="drag row">${icon('M5 8l-3 4 3 4m14-8 3 4-3 4M2 12h20')}拖动旋转机体</div>
  <div class=map><span class=code>V0.4　/　试玩</span><div class=row>${icon('M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13zM9 9a3 3 0 1 0 6 0 3 3 0 1 0-6 0')}明德书院 · 运动场</div></div></div>`
@@ -1750,13 +1801,14 @@ function manual(){
  ['O / 右上','剑战、星环、玄武正面弹开光束'],
  ['Esc / 顶部计时器','暂停、查看招式、重选机体']
  ]
- ui.insertAdjacentHTML('beforeend',`<div id=manual class=shade><section class=sheet><div class="row spread sticky"><h2>操作指南</h2><button class=tool aria-label="关闭" onclick="closeGuide()">${closeIcon}</button></div><p>自动锁定对手。180 秒，双方各 6000 COST。赤焰每次扣 2000，星环和玄武每次扣 3000，耗尽即败。超时按剩余战力折算。手机横屏战斗，左手推摇杆，右手点招式。竖屏时对局暂停，横过手机继续。</p>${rows.map(([a,b])=>'<div class=line><b>'+a+'</b><span>'+b+'</span></div>').join('')}<h3>拼刀</h3><p>碰刃后有 1 秒特写。等「可操作」出现再双击推进或按 Shift 脱离，消耗 18 BP。赤焰也可松开已蓄满的射击，花 30 BP 分离反击。</p><h3>跨区蓄力</h3><p>按住射击，滑入格斗或任一括号区域即可出招。离开再进入可重复输入，松开时释放已蓄满的招式。绿锁无追踪，红锁有追踪，青色提示可续招，橙色「可被反击」表示对手可能先恢复。拖动射击或格斗按钮，圆心进入括号上半部出特格，下半部出特射。进入括号立即提交，拖到推进键可高速推进。越界后可沿弧滑动，松手归位。特格区、拖动键和右上对应武装同时亮金表示已选中，冷却仍看读数。空槽无招式。训练设置中可开启指令记录，查看出招结果。</p><h3>赤焰 · 三态换装</h3><p>选机页点击预览切换外观。赤焰以空战出击。空战左上投镖，出手满 1 秒向飞镖突刺收回。提前按格斗则立即突刺对手。受击、换装或改出别招会取消自动追击。右上横移后振翼回射，左下发射光束经盾折射，右下分体错身开火。射击蓄满 2 秒松开，分离为核心。左下召回空战，左上同时打出两发掩护弹召回空战，右上召回剑战，右下召回炮战。首次投送需 1 秒，之后从停放点飞回。炮战点格斗发射双弹，长按蓄满可照射。右上轮次炮击与主射共用重炮弹药。剑战横推方向加左上可绕侧突进上挑。剑战按住 U 或从格斗拖到左下，投镖定身，断界蓄满后松开，合刃上挑后全身旋转一周。拼刀时松开蓄满的射击可花 30 BP 分离反击。</p><h3>星环 · 游击</h3><p>射击蓄满 1.5 秒释放连结光束。格斗拖入左下停留连续部署浮游单元，摇杆回中时随射击联动，有方向时自主追射。按住 J 再按 U，或从射击拖到左下，消耗 5 枚浮游弹连射，射击蓄满后松手。常态接连结光束，星燃接彩虹大炮。星燃每轮自动瞬身一次。50 秒后右下开启 5 秒星燃。格斗命中接前格，推进中前格可双刺。</p><h3>玄武 · 重装反击</h3><p>点射击从手掌开火，按住 1.8 秒松开从腹部持续照射。格斗连按三次出拳。左下 U 双肩先后发射追击实弹，右下 L 破城炮。右上 O 归甲弹开首枚正面光束弹，或坠山命中，均能补回破城炮。</p><h3>镇岳擒抱</h3><p>左上 I 消耗 28 BP 霸体冲锋。目标在抓取前最后 0.25 秒垫步可避开。抓住后 5 秒内点射击或格斗，最多追加三击，长按射击蓄满松开使对方强制落地。被抓时沿摇杆外圈连续转动，每圈减 1 秒，键盘可依次按方向键。时间归零后后滑 1 秒。</p><h3>倒地与起身</h3><p>倒地值达 5 强制倒地，无法受身。起身保护中可以移动，主动出招会立即结束保护。</p><button class=primary onclick="closeGuide()">知道了</button></section></div>`)
+ ui.insertAdjacentHTML('beforeend',`<div id=manual class=shade><section class=sheet><div class="row spread sticky"><h2>操作指南</h2><button class=tool aria-label="关闭" onclick="closeGuide()">${closeIcon}</button></div><p>初次游玩可选「自由训练 → 出招教程」，跟随提示练习。选机页点「AI · 中等」可切换到困难，困难保留原来的强度。</p><p>自动锁定对手。180 秒，双方各 6000 COST。赤焰每次扣 2000，星环和玄武每次扣 3000，耗尽即败。超时按剩余战力折算。手机横屏战斗，左手推摇杆，右手点招式。竖屏时对局暂停，横过手机继续。</p>${rows.map(([a,b])=>'<div class=line><b>'+a+'</b><span>'+b+'</span></div>').join('')}<h3>拼刀</h3><p>碰刃后有 1 秒特写。等「可操作」出现再双击推进或按 Shift 脱离，消耗 18 BP。赤焰也可松开已蓄满的射击，花 30 BP 分离反击。</p><h3>跨区蓄力</h3><p>按住射击，滑入格斗或任一括号区域即可出招。离开再进入可重复输入，松开时释放已蓄满的招式。绿锁无追踪，红锁有追踪，青色提示可续招，橙色「可被反击」表示对手可能先恢复。拖动射击或格斗按钮，圆心进入括号上半部出特格，下半部出特射。进入括号立即提交，拖到推进键可高速推进。越界后可沿弧滑动，松手归位。特格区、拖动键和右上对应武装同时亮金表示已选中，冷却仍看读数。空槽无招式。训练设置中可开启指令记录，查看出招结果。</p><h3>赤焰 · 三态换装</h3><p>选机页点击预览切换外观。赤焰以空战出击。空战左上投镖，出手满 1 秒向飞镖突刺收回。提前按格斗则立即突刺对手。受击、换装或改出别招会取消自动追击。右上横移后振翼回射，左下发射光束经盾折射，右下分体错身开火。射击蓄满 2 秒松开，分离为核心。左下召回空战，左上同时打出两发掩护弹召回空战，右上召回剑战，右下召回炮战。首次投送需 1 秒，之后从停放点飞回。炮战点格斗发射双弹，长按蓄满可照射。右上轮次炮击与主射共用重炮弹药。剑战横推方向加左上可绕侧突进上挑。剑战按住 U 或从格斗拖到左下，投镖定身，断界蓄满后松开，合刃上挑后全身旋转一周。拼刀时松开蓄满的射击可花 30 BP 分离反击。</p><h3>星环 · 游击</h3><p>射击蓄满 1.5 秒释放连结光束。格斗拖入左下停留连续部署浮游单元，摇杆回中时随射击联动，有方向时自主追射。按住 J 再按 U，或从射击拖到左下，消耗 5 枚浮游弹连射，射击蓄满后松手。常态接连结光束，星燃接彩虹大炮。星燃每轮自动瞬身一次。50 秒后右下开启 5 秒星燃。格斗命中接前格，推进中前格可双刺。</p><h3>玄武 · 重装反击</h3><p>点射击从手掌开火，按住 1.8 秒松开从腹部持续照射。格斗连按三次出拳。左下 U 双肩先后发射追击实弹，右下 L 破城炮。右上 O 归甲弹开首枚正面光束弹，或坠山命中，均能补回破城炮。</p><h3>镇岳擒抱</h3><p>左上 I 消耗 28 BP 霸体冲锋。目标在抓取前最后 0.25 秒垫步可避开。抓住后 5 秒内点射击或格斗，最多追加三击，长按射击蓄满松开使对方强制落地。被抓时沿摇杆外圈连续转动，每圈减 1 秒，键盘可依次按方向键。时间归零后后滑 1 秒。</p><h3>倒地与起身</h3><p>倒地值达 5 强制倒地，无法受身。起身保护中可以移动，主动出招会立即结束保护。</p><button class=primary onclick="closeGuide()">知道了</button></section></div>`)
 }
 function closeGuide(){$('manual')?.remove()}
 // Role changes apply together so neither side gets a free action when switching.
 function trainingTools(exitOnly=false){
  return `<div id=trainingTools class="${exitOnly?'exitOnly':''}">
- <button id=settings onclick="openSettings()">${icon('M4 7h6m4 0h6M4 17h10m4 0h2M10 4v6h4V4zM14 14v6h4v-6z')}训练设置</button>
+ ${exitOnly?'':`<button id=lessons onclick="openLessons()">${icon('M3 5q4-2 9 0 5-2 9 0v15q-5-2-9 0-5-2-9 0zM12 5v15')}${lesson?'课程目录':'出招教程'}</button>
+ ${lesson?'<button id=stopLesson onclick="start(true)">结束教学</button>':'<button id=settings onclick="openSettings()">'+icon('M4 7h6m4 0h6M4 17h10m4 0h2M10 4v6h4V4zM14 14v6h4v-6z')+'训练设置</button>'}`}
  <button id=leave onclick="menu()" aria-label="退出训练">${icon('M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5')}退出</button></div>`
 }
 function openSettings(){
@@ -1766,14 +1818,15 @@ function openSettings(){
  const tools=$('trainingTools')
  tools.classList.add('exitOnly')
  ui.append(tools)
- const next={...practiceOptions}
+ const next={...practiceOptions,hard:aiDifficulty==='hard'}
  const choice=(id,title,off,on)=>`<div class=choice><span>${title}</span>
  ${[off,on].map((label,i)=>`<button data-option="${id}" data-value="${i}" aria-pressed="${next[id]===!!i}">${label}</button>`).join('')}</div>`
  ui.insertAdjacentHTML('beforeend',`<div class=shade id=practicePanel><section class=sheet role=dialog aria-label="训练设置">
  <div class="row spread"><h2>训练设置</h2><button class=tool aria-label="关闭" onclick="closeSettings()">${closeIcon}</button></div>
- ${choice('playerAI','我方','玩家','AI')}${choice('enemyAI','敌方','木桩','AI')}${choice('debug','指令记录','关闭','开启')}
+ ${choice('playerAI','我方','玩家','AI')}${choice('enemyAI','敌方','木桩','AI')}${choice('hard','AI 难度','中等','困难')}${choice('debug','指令记录','关闭','开启')}
  <button class=primary id=apply>继续训练</button></section></div>`)
- const changed=()=>['playerAI','enemyAI'].some(k=>next[k]!==practiceOptions[k])
+ const changed=()=>['playerAI','enemyAI'].some(k=>next[k]!==practiceOptions[k])||
+  (next.playerAI||next.enemyAI)&&next.hard!==(aiDifficulty==='hard')
  for(const option of $('practicePanel').querySelectorAll('[data-option]'))option.onclick=()=>{
   const key=option.dataset.option
   next[key]=option.dataset.value==='1'
@@ -1782,7 +1835,8 @@ function openSettings(){
  }
  $('apply').onclick=()=>{
   const restart=changed()
-  Object.assign(practiceOptions,next)
+  aiDifficulty=next.hard?'hard':'medium'
+  for(const k of Object.keys(practiceOptions))practiceOptions[k]=next[k]
   if(restart)start(true)
   else closeSettings()
  }
@@ -1812,11 +1866,12 @@ function drawInputLog(){
  txt('inputLog',['当前区域　'+(active||'—'),...lines].join('\n'))
 }
 function hud(){
+ clearCoachTargets()
  const manualControl=controller(P)==='player'&&!restartIn
- const role={player:'1P',dummy:'木桩',ai:'CPU'}
- ui.innerHTML=`<section id=hud class="${training?'practice':''}">
+ const role={player:'1P',dummy:'木桩',ai:'AI '+difficultyLabel()}
+ ui.innerHTML=`<section id=hud class="${training?'practice':''}${lesson?' coaching':''}">
  ${training?trainingTools():''}
- ${training&&practiceOptions.debug?'<div id=inputLog></div>':''}
+ ${lesson?coachMarkup():training&&practiceOptions.debug?'<div id=inputLog></div>':''}
  <div id=impact></div><div class=health>${[P,E].map((b,i)=>`${i?'<button id=pause onclick="pause()" aria-label="暂停">'+icon('M8 5v14m8-14v14')+'<span id=clock></span></button>':''}<div class=life style="--col:${i?'#ff6156':'#5cf5ec'}"><div class=row><span class=code>${role[controller(b)]}</span>${pilots[b.id].name}<small id=cost${i} style="margin-left:6px;color:#ffe090"></small><strong id=hp${i}></strong></div><div class=track><b id=lag${i}></b><i id=bar${i}></i></div></div>`).join('')}</div>
  <div id=lock><svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="2.7"><path d="M30 8A46 46 0 0 0 8 30M8 70A46 46 0 0 0 30 92M70 92A46 46 0 0 0 92 70M92 30A46 46 0 0 0 70 8M0 50h12m76 0h12M50 0v12m0 76v12"/></svg><small></small></div>
  <div id=feedback></div><div id=callout></div><div id=meters><div id=form></div><div id=move></div><div id=reload class=minor></div></div>
@@ -1911,6 +1966,7 @@ function drawHud(){
   prone:P.forced?'强制倒地':'倒地 · 推进起身',rising:'起身',stagger:'硬直',recoil:'硬直',landing:'落地硬直'}
  txt('move',status[phaseOf(P)]||(P.inv?'保护 '+P.inv.toFixed(1)+'s':P.message>0?P.label:''))
  drawLoadout()
+ if(lesson)drawCoach()
  const intro=countdown||(!training&&!clash&&matchAge<.78)
  $('callout').classList.toggle('intro',!!intro&&!grapple)
  $('hud').classList.toggle('duel',!!clash)
@@ -1934,7 +1990,7 @@ function drawHud(){
   message=clash.intro?'拼刀　'+bp+'　'+clash.intro.toFixed(1)+'s':'可操作　'+bp+'　'+hint
  }
  else if(intro)message='SHIT!'
- else if(training&&matchAge<.78)message='自由训练'
+ else if(training&&!lesson&&matchAge<.78)message='自由训练'
  else if(P.down)message=P.reaction==='rising'?'起身':P.forced?'强制倒地':'击倒'
  txt('callout',message)
  const pursuit=P.outDisc
@@ -2470,7 +2526,7 @@ function tickGrapple(dt){
  const g=grapple,{b,t}=g,cfg=rules.grapple
  g.left-=dt;g.elapsed+=dt
  // Count complete signed revolutions. Reversing direction cancels progress.
- if(controller(t)==='ai'&&g.elapsed>.34)g.arc+=dt*g.escapeRate*2*Math.PI
+ if(controller(t)==='ai'&&g.elapsed>(mediumAI()?.85:.34))g.arc+=dt*g.escapeRate*2*Math.PI
  while(Math.abs(g.arc)>=Math.PI*2-1e-6){
   g.arc-=Math.sign(g.arc)*2*Math.PI;g.turns++;g.left-=cfg.escape
   wave(center(t),cyan,3)
@@ -2478,8 +2534,9 @@ function tickGrapple(dt){
  if(g.left<=1e-8){releaseGrip(true);return}
  t.chainTime=rules.combo
  if(controller(b)==='ai'){
-  if(g.elapsed-g.chargeFrom>=cfg.charge-1e-8)submit(b,'c')
-  else if(g.elapsed>=g.next&&g.count<cfg.limit)submit(b,g.count===1&&b.pools.gun.n&&b.plan<.58?'j':'k')
+  const medium=mediumAI()
+  if(g.elapsed-g.chargeFrom>=cfg.charge+(medium?.65:0)-1e-8)submit(b,'c')
+  else if(g.elapsed>=g.next&&g.count<(medium?2:cfg.limit))submit(b,g.count===1&&b.pools.gun.n&&b.plan<.58?'j':'k')
  }
  for(const unit of [t,b]){
   const cmd=unit.pending.shift()
@@ -2511,10 +2568,14 @@ let fx=[],shots=[],freeze=0,shake=0,matchAge=0,combatTime=0
 const combatStep=.01
 let frameCarry=0,clash=null,countdown=0,outro=0,restartIn=0
 const practiceOptions={playerAI:false,enemyAI:false,debug:false}
+let lesson=null
 function controller(b){
+ if(training&&lesson)return b===P?'player':'dummy'
  if(b===P)return training&&practiceOptions.playerAI?'ai':'player'
  return training&&!practiceOptions.enemyAI?'dummy':'ai'
 }
+// Simulations without the menu keep the original decision policy.
+function mediumAI(){return typeof aiDifficulty!=='undefined'&&aiDifficulty==='medium'}
 function playerActive(){
  return state==='play'&&!clash?.intro&&!rotationBlocked&&!restartIn&&P.hp>0&&controller(P)==='player'
 }
@@ -2564,11 +2625,13 @@ function init(b,z){
   chainTime:0,hits:0,sum:0,bestHit:0,bestDmg:0,cancels:0,scale:1,downValue:0,
   gauge:0,seed:0,podWait:0,epoch:0,message:0,label:'',vector:zero(),push:zero(),
   walk:0,strafe:0,velocity:zero(),side:1,orbitSide:1,opener:true,alert:0,evadeAt:0,chainAt:0,think:0,plan:0,jump:0,aiFire:0,prevTip:null,lockBP:0,aiChange:b.id===2?0:8,aiCharge:0})
+ if(state!=='menu'&&controller(b)==='ai'&&mediumAI())b.aiFire=.22
  clearReaction(b);b.energy=b.maxBP
  changeForm(b,['force','orbit','shell'][b.id])
  b.base.visible=b.shadow.visible=true;b.p.set(0,0,z);b.base.rotation.set(0,z>0?Math.PI:0,0);b.pose()
 }
-function start(practice=false){
+function start(practice=false,drill=null){
+ lesson=practice?drill:null
  resetInput();clearFx();audio();beep(210,810,.32);training=practice
  for(const b of bots)b.base.visible=b.shadow.visible=false
  study=false
@@ -2579,6 +2642,7 @@ function start(practice=false){
  requestLandscape()
  const z=practice?rules.trainingSpawn:rules.spawn
  init(P,z);init(E,-z)
+ if(lesson?.course.seed)P.gauge=rules.orbit.seed
  camDir.set(0,0,-1);hud();drawHud();camera(1);syncLayout()
 }
 function note(b,label,t=.62){b.message=t;b.label=label}
@@ -3035,7 +3099,7 @@ function tickClash(dt){
   if(controller(P)==='player')controls()
   for(const b of bots){
    const t=b===P?E:P
-   if(controller(b)==='ai'&&clash.age>cfg.aiEscape&&b.energy>=cfg.escape&&b.energy<t.energy)submit(b,'shift')
+   if(controller(b)==='ai'&&clash.age>cfg.aiEscape+(mediumAI()?.55:0)&&b.energy>=cfg.escape&&b.energy<t.energy)submit(b,'shift')
   }
  }
  for(const b of bots){
@@ -3112,6 +3176,7 @@ function dangerTo(b,t){
  return threat
 }
 function aiInput(b,t,dt,d){
+ const medium=mediumAI()
  const free=!b.attack&&!b.cast&&!b.guard&&!b.step&&!b.dash&&!b.landing&&!b.pending.length
  if(!b.think){
   b.think=.43+Math.random()*.49
@@ -3128,14 +3193,19 @@ function aiInput(b,t,dt,d){
  if(wall&&(b.p.z*(t.p.x-b.p.x)-b.p.x*(t.p.z-b.p.z))*b.orbitSide>0)b.orbitSide*=-1
  let x=b.orbitSide*(d>desired+6?.47:.78),z=d>desired+3?1:d<desired-3?-.72:0,k
  if(wall&&z<0)z=0
+ // Leave a punish window after recovery and a chance to move on wake-up.
+ if(medium){
+  x*=.68
+  if(!free||b.reaction||t.down||t.inv>.15)b.aiFire=Math.max(b.aiFire,.36)
+ }
  if(b.reaction){
-  if(b.reaction==='launch'&&b.hurtAge>=rules.hurt.techAfter&&b.plan>.45)submit(b,'recover',{x,z})
+  if(b.reaction==='launch'&&b.hurtAge>=rules.hurt.techAfter&&b.plan>(medium?.8:.45))submit(b,'recover',{x,z})
   return {x:0,z:0}
  }
  if(b.form==='shell'&&!b.aiChange)b.aiCharge=Math.min(b.spec.charge.j,b.aiCharge+dt)
  // Player charge survives target knockdown, but breaks on the charging pilot's own hit.
  if(!b.id&&!b.aiChange&&b.spec.charge.j&&!b.aiFollow)b.aiCharge=Math.min(b.spec.charge.j,b.aiCharge+dt)
- if(!b.id&&!b.aiFollow&&!b.link&&b.form!=='core'&&b.aiCharge>=rules.pack.charge&&free&&t.hp&&
+ if(!b.id&&!b.aiFollow&&!b.link&&b.form!=='core'&&b.aiCharge>=rules.pack.charge&&free&&t.hp&&(!medium||!b.aiFire)&&
     (t.down||t.inv>.15||d>17||t.reaction||b.aiFire===0)){
   b.aiCharge=0;b.aiChange=10;submit(b,'c')
   return {x,z}
@@ -3147,8 +3217,8 @@ function aiInput(b,t,dt,d){
   if(choice)submit(b,choice,{x,z})
   return {x,z}
  }
- // Orbit can spend boost to break a ranged action and evade the grab on its late cue.
- if(b.form==='orbit'&&armored(t)&&d<19&&t.attack.move.wind-t.attack.age<.19&&
+ // Reserve matchup-specific reads for hard. Medium uses the common threat checks below.
+ if(!medium&&b.form==='orbit'&&armored(t)&&d<19&&t.attack.move.wind-t.attack.age<.19&&
     t.attack.age<t.attack.move.wind&&b.plan>.54&&b.energy>27&&!b.guard&&!b.step&&!b.dash&&
     !b.pending.length&&!b.landing&&combatTime>=b.evadeAt){
   submit(b,'step',{x:b.orbitSide,z:-.3});b.evadeAt=combatTime+.82
@@ -3156,7 +3226,7 @@ function aiInput(b,t,dt,d){
  }
  // A visible pod formation gives a heavy pilot time to cut tracking.
  // Wait for the fan to open and keep enough BP for a second defensive action.
- if(b.form==='shell'&&t.form==='orbit'&&t.hp&&d<37&&b.plan>.52&&
+ if(!medium&&b.form==='shell'&&t.form==='orbit'&&t.hp&&d<37&&b.plan>.52&&
     !b.attack&&!b.guard&&!b.step&&!b.dash&&!b.landing&&!b.pending.length&&
     (!b.cast||b.cast.fired)&&b.energy>=rules.motion.step*2&&combatTime>=b.evadeAt&&
     t.drones.some(d=>d.mode==='volley'&&d.age>=.22&&d.age<rules.comboShot.first&&d.o.visible)){
@@ -3164,7 +3234,7 @@ function aiInput(b,t,dt,d){
   return {x:b.orbitSide,z:0}
  }
  // Strafe out of a visible pack launch or incoming disc before committing to a punch.
- if(b.form==='shell'&&t.hp&&!t.down&&d<21&&!b.attack&&!b.guard&&!b.pending.length&&!b.step&&!b.dash&&
+ if(!medium&&b.form==='shell'&&t.hp&&!t.down&&d<21&&!b.attack&&!b.guard&&!b.pending.length&&!b.step&&!b.dash&&
     !b.landing&&b.energy>=rules.motion.step+7&&combatTime>=b.evadeAt){
   const detach=t.cast?.key==='detach'&&t.cast.age>=.065
   const charge=t.cast?.key==='heavy'&&t.cast.age>.12&&!t.cast.fired
@@ -3176,7 +3246,7 @@ function aiInput(b,t,dt,d){
    return {x:b.orbitSide,z:0}
   }
  }
- if(b.form==='force'&&!b.link&&!b.aiChange&&b.aiCharge>.8&&d<14&&t.attack&&t.attack.age<t.attack.move.wind&&free&&
+ if(!medium&&b.form==='force'&&!b.link&&!b.aiChange&&b.aiCharge>.8&&d<14&&t.attack&&t.attack.age<t.attack.move.wind&&free&&
     b.energy>40&&combatTime>b.evadeAt&&t.attack.age>.086){
   submit(b,'step',{x:b.orbitSide,z:-.35});b.evadeAt=combatTime+1
   return {x,z}
@@ -3184,6 +3254,7 @@ function aiInput(b,t,dt,d){
  if(!t.hp||t.down||t.inv>.15){b.aiFollow=null;b.alert=0;return {x,z}}
  // Keep confirmed combos ahead of defense. A miss cannot trigger a follow-up.
  if(b.link){
+  if(medium&&(b.link.stage>=2||b.link.age-b.link.lastHit<.15))return {x:0,z:0}
   const edges=b.spec.links[b.link.key]
   if(!b.pending.length&&combatTime>=b.chainAt){
    const e=edges[Math.floor(b.plan*edges.length)]
@@ -3204,12 +3275,12 @@ function aiInput(b,t,dt,d){
  if(b.id===1&&!b.aiChange&&b.spec.charge.j)b.aiCharge+=dt
  // Same release and follow-up windows as manual play.
  if(b.cast?.key==='arc'&&b.cast.fired&&b.cast.age>b.cast.move.wind+.095&&
-    !b.pending.length&&d<17&&b.energy>18&&b.plan>.3){
+    !b.pending.length&&d<17&&b.energy>18&&b.plan>(medium?.76:.3)){
   submit(b,'k',{x:0,z:1})
   return {x:0,z:1}
  }
  // Fire the side pair after the shoulder round leaves, including on a dodge.
- if(b.form==='shell'&&d>10&&b.cast?.key==='gun'&&b.cast.fired&&!b.pending.length&&
+ if((!medium||b.plan>.72)&&b.form==='shell'&&d>10&&b.cast?.key==='gun'&&b.cast.fired&&!b.pending.length&&
     b.cast.age>b.cast.move.wind+.07&&b.pools.wings.n>=2){
   submit(b,'u',{x,z});return {x,z}
  }
@@ -3219,11 +3290,11 @@ function aiInput(b,t,dt,d){
   const lunge=t.attack&&t.attack.age<t.attack.move.wind&&
     (t.attack.key==='grab'?d<18&&t.attack.move.wind-t.attack.age<.25:d<12)
   b.alert=threat||lunge?b.alert+dt:0
-  if(b.alert>.092&&b.plan>.16){
+  if(medium?b.alert>.205&&b.plan>.48:b.alert>.092&&b.plan>.16){
    const guard=threat?.beam&&b.spec.slots.o==='parry'&&!b.guardCD&&
      (b.energy<28||b.plan>.64||b.form==='shell'&&!b.pools.siege.n)
    if(guard||b.energy>=boostCost(b,rules.motion.step)+8){
-    b.alert=0;b.evadeAt=combatTime+.87;b.aiFire=.17
+    b.alert=0;b.evadeAt=combatTime+(medium?1.55:.87);b.aiFire=medium?Math.max(.48,b.aiFire):.17
     submit(b,guard?'o':'step',{x:b.orbitSide,z:0})
     return {x:b.orbitSide,z:0}
    }
@@ -3262,7 +3333,7 @@ function aiInput(b,t,dt,d){
   k=b.id&&b.plan<.23&&has('i')?'i':'k'
   if(b.plan>.46){x=0;z=0}
  }else if(b.id===1&&b.drones.filter(p=>!p.mode).length>=rules.comboShot.count&&
-    b.pools.pod.n>=rules.comboShot.count&&!b.podWait&&redLock(b,t)&&(b.seed||b.plan<.4)){
+    b.pools.pod.n>=rules.comboShot.count&&!b.podWait&&redLock(b,t)&&(b.seed||b.plan<(medium?.2:.4))){
   submit(b,'u',{x,z},'volley')
   return {x,z}
  }else if(redLock(b,t)){
@@ -3271,7 +3342,7 @@ function aiInput(b,t,dt,d){
   k=choices.find(slot=>has(slot)&&!(b.id&&slot==='u'&&b.podWait))
  }
  if(k)submit(b,k,{x,z})
- b.aiFire=!k?.1:b.form==='shell'?.31+Math.random()*.23:.37+Math.random()*.42
+ b.aiFire=!k?.1:medium?1.08+Math.random()*.42:b.form==='shell'?.31+Math.random()*.23:.37+Math.random()*.42
  return {x,z,up:b.jump>0}
 }
 function tickTimers(b,dt){
@@ -3438,6 +3509,7 @@ function simulate(dt){
  for(const b of bots)if(b.id===0&&b.hp)updatePacks(b,b===P?E:P,dt)
  updateEffects(dt)
  if(training){
+  if(lesson)tickLesson()
   if(controller(E)==='ai'&&(!P.hp||!E.hp)){
    resetInput();restartIn=rules.trainingRestart;touch.style.display='none';$('keys').hidden=true
   }else if(controller(E)==='dummy'&&!E.chainTime&&E.hp<600){
@@ -3453,6 +3525,166 @@ function simulate(dt){
   const target=center(scoreOf(P)>scoreOf(E)?E:P)
   wave(target,gold,8);spark(target,gold,40)
  }
+}
+
+;
+// Courses observe the same attacks, movement and equipment that free training uses.
+// A highlighted control, queued input or automatic disc return is never a manual hit.
+const lessonPasses=new Set()
+function coursesFor(id){
+ const step=(targets,touchText,keyText,passed,failed)=>({targets,touchText,keyText,passed,failed})
+ const fired=key=>P.cast?.key===key&&P.cast.fired>0
+ const landed=key=>P.attack?.key===key&&P.attack.connected
+ const primary=id===2?'gun':'br'
+ const shotStep=step('j','轻点射击，松手开火','轻按 J，松手开火',()=>fired(primary))
+ const comboCount=id===1?4:3
+ const basic=[
+  {title:'移动与射击',tip:'边走边开火，红锁会追踪目标',steps:[
+   step('stick','左摇杆向左或向右推','按 A 或 D 绕着木桩走',()=>Math.abs(P.strafe)>.25&&P.groundSpeed.length()>.1),
+   shotStep]},
+  {title:'推进与垫步',tip:'推进能快速贴近，垫步能甩开追踪',steps:[
+   step('space','快速点两次推进，冲向木桩','按 Shift 高速推进',()=>P.dash>0),
+   step('stick','摇杆向同一侧快推两次，中间回中','快速按两次 A 或两次 D',()=>P.step>0)]},
+  {title:'格斗连击',tip:'方向回中，连续命中 '+comboCount+' 段格斗',steps:
+   Array.from({length:comboCount},(_,i)=>{
+    const key='n'+(i+1),name=forms[['force','orbit','shell'][id]].moves[key].name
+    return step('k',i?'再点格斗 · '+name:'摇杆回中，格斗连点 '+comboCount+' 次',
+     i?'再按 K · '+name:'松开方向，连按 '+comboCount+' 次 K',
+     ()=>landed(key)&&P.attack.stage===i+1,
+     ()=>i&&!P.link&&P.attack?.key!==key?'续招断了，打中后马上接下一段':
+      P.attack?.key===key&&P.attack.whiffEnd!=null?'没打中，靠近木桩再出手':'')
+   })}
+ ]
+ const charge=(button,seconds,passed,failed)=>step(button,
+  '按住'+(button==='j'?'射击':'格斗')+' '+seconds+' 秒，变金松开',
+  '按住 '+button.toUpperCase()+' '+seconds+' 秒，变金松开',passed,failed)
+ const detach=charge('j',rules.pack.charge,()=>P.form==='core')
+ const equip=(form,key,zone)=>step('k '+key,'格斗拖到'+zone+'，召回'+forms[form].name,
+  '按 '+key.toUpperCase()+' 召回'+forms[form].name,()=>P.form===form,
+  ()=>P.form!=='core'?'装备选错了，重试分离':'')
+ // Preview the second input before the short cancel window opens.
+ const cancelShot=(key,zone,move)=>[
+  step('j','点射击，立刻把格斗拖到'+zone,'轻按 J，立刻接 '+key.toUpperCase(),()=>fired(primary)),
+  step('k '+key,'现在把格斗拖到'+zone,'现在按 '+key.toUpperCase(),
+   ()=>fired(move)&&P.cast.route==='cancel',
+   ()=>P.cast?.key!==primary&&!(P.cast?.key===move&&P.cast.route==='cancel')?'没接上，主射出手就接特射':'')]
+ const special=[
+  [
+   {title:'空战 · 投镖突刺',tip:'投镖后 1 秒内主动接格斗',steps:[
+    step('k i','格斗拖到左上，松手再点格斗','按 I 投镖，1 秒内再按 K',()=>!!P.outDisc),
+    step('k','现在点格斗！抢在自动收镖前','马上按 K 主动突刺',
+     ()=>landed('front')&&P.attack.route==='cancel'&&!P.attack.returnThrust,
+     ()=>P.attack?.returnThrust?'已自动收镖，试着早一点按格斗':
+      !P.outDisc&&!(P.attack?.key==='front'&&P.attack.route==='cancel'&&P.attack.whiffEnd==null)?'突刺未命中，投镖后立即接格斗':'')]},
+   {title:'空战 · 错身射击',tip:'步枪出手后立刻横移补一枪',steps:cancelShot('l','右下','split')},
+   {title:'剑战 · 断界',equip:'sword',tip:'分离 → 召回剑战 → 定身飞镖蓄力',steps:[
+    detach,equip('sword','o','右上'),
+    step('stick','向前靠近到 12 米内，等木桩起身','按 W 靠近到 12 米内，等木桩起身',
+     ()=>P.p.distanceTo(E.p)<=12&&vulnerable(E)&&!E.reaction),
+    step('k u','格斗拖到左下，按住不松','按住 U 投出定身飞镖',()=>fired('twin')),
+    step('u','停在左下，断界变金后松手','保持 U，断界变金后松开',()=>landed('sweep'),
+     ()=>P.attack?.key==='sweep'&&P.attack.whiffEnd!=null?'断界挥空，靠近再放':
+      ![...holds.values()].some(h=>h.swordAt!=null)&&!P.pending.some(c=>c.k==='sweep')&&P.attack?.key!=='sweep'?'松早了，等断界变金再松手':'')]},
+   {title:'炮战 · 双束照射',equip:'blast',tip:'分离 → 召回炮战 → 蓄力格斗',steps:[
+    detach,equip('blast','l','右下'),charge('k',forms.blast.charge.k,()=>fired('stream'))]}
+  ],
+  [
+   {title:'浮游单元 · 联动',tip:'回中部署，主射带动浮游单元开火',steps:[
+    step('k u','摇杆回中，格斗拖到左下松手','松开方向，轻按 U 部署',()=>P.drones.some(d=>d.mode==='standby')),
+    step('j','轻点射击，让浮游单元跟射','按 J，让浮游单元跟射',
+     ()=>fired('br')&&P.drones.some(d=>d.mode==='return'),
+     ()=>!P.drones.some(d=>d.mode==='standby')?'单元已返回，部署后尽快开火':'')]},
+   {title:'连射接连结光束',tip:'一边蓄力，一边让五枚单元连射',steps:[
+    step('j u','射击拖到左下，保持按住','按住 J，再点 U，保持 J',()=>P.drones.some(d=>d.mode==='volley')),
+    charge('j',rules.orbit.charge,()=>fired('link'),
+     ()=>!holds.size&&!P.pending.some(c=>c.k==='c')&&P.cast?.key!=='link'?'松早了，射击变金再松手':'')]},
+   {title:'星燃 · 彩虹大炮',tip:'本课星燃已充满，启动后 5 秒内蓄射',seed:true,steps:[
+    step('k l','格斗拖到右下，开启星燃','按 L 开启星燃',()=>P.seed>0),
+    charge('j',rules.orbit.charge,()=>fired('full'),()=>!P.seed&&P.cast?.key!=='full'?'星燃结束了，开启后马上蓄射':'')]}
+  ],
+  [
+   {title:'掌心炮接双星追击',tip:'掌心炮出手后立刻接双肩追踪弹',steps:cancelShot('u','左下','wings')},
+   {title:'日冕重光',tip:'蓄满主射，从腹部发射持续光束',steps:[charge('j',rules.grapple.charge,()=>fired('sun'))]},
+   {title:'镇岳擒抱 · 终结',tip:'抓住木桩，补一拳，再蓄射砸落',steps:[
+    step('k i','格斗拖到左上，冲锋抱住木桩','按 I 冲锋抱住木桩',()=>grapple?.b===P),
+    step('k','抓稳后点格斗，追加一拳','抓稳后按 K 追加一拳',
+     ()=>grapple?.action==='k',()=>!grapple?'错过追击，抓稳后先补一拳':''),
+    charge('j',rules.grapple.charge,()=>!grapple&&E.lastHit==='日冕终结'&&E.forced,
+     ()=>!grapple?'对手挣脱了，补一拳就开始蓄力':'')]}
+  ]
+ ]
+ return basic.concat(special[id])
+}
+function openLessons(){
+ if(!training||state!=='play'||restartIn)return
+ state='settings';resetInput();touch.style.display='none'
+ const tools=$('trainingTools')
+ tools.classList.add('exitOnly')
+ const courses=coursesFor(P.id)
+ const group=(title,start,end)=>`<section><h3>${title}</h3>${courses.slice(start,end).map(({title,tip},i)=>{
+  const n=i+start,done=lessonPasses.has(P.id+'-'+n)
+  return `<button class=course data-course="${n}" onclick="beginLesson(${n})" aria-current="${lesson?.index===n}">
+    <b class="${done?'passed':''}">${done?'✓':String(n+1).padStart(2,'0')}</b>
+    <span>${title}<small>${tip}</small></span>${arrow}</button>`
+ }).join('')}</section>`
+ ui.insertAdjacentHTML('beforeend',`<div class=shade id=lessonPanel><section class=sheet role=dialog aria-label="出招教程">
+ <div class="row spread"><h2>出招教程</h2><button class=tool aria-label="关闭" onclick="closeSettings()">${closeIcon}</button></div>
+ <p>选课后重置场地，跟着提示打木桩。结束教学后恢复训练设置。</p>
+ <div class=courseList>${group('基础操作',0,3)}${group(pilots[P.id].name+'专项',3)}</div>
+ </section></div>`)
+ $('lessonPanel').querySelector('.row').append(tools)
+}
+function beginLesson(index){
+ if(!training||!P)return
+ const courses=coursesFor(P.id),course=courses[index]
+ if(!course)return
+ start(true,{index,course,step:0,last:index===courses.length-1})
+}
+function tickLesson(){
+ const l=lesson,step=l.course.steps[l.step]
+ if(!step||l.error)return
+ if(step.passed()){
+  l.step++
+  if(l.step===l.course.steps.length)lessonPasses.add(P.id+'-'+l.index)
+ }else{
+  l.error=step.failed?.()
+  if(!l.error&&P.id===0&&P.form!=='force'&&!l.course.equip)l.error='形态变了，点右侧重练'
+  if(!l.error&&l.step>=2&&l.course.equip&&P.form!==l.course.equip)l.error='已分离，点右侧重练'
+ }
+}
+function coachMarkup(){
+ return `<div id=coach>
+ <div id=coachText role=status><small id=lessonTitle></small><strong id=lessonHint></strong></div>
+ <button id=retryLesson aria-label="重练本课" title="重练本课" onclick="beginLesson(lesson.index)">${icon('M3 4v6h6M3.5 10a9 9 0 1 1 1 7')}<span>重练</span></button>
+ <button id=nextLesson hidden onclick="lesson.last?start(true):beginLesson(lesson.index+1)"></button>
+ </div>`
+}
+function clearCoachTargets(){
+ for(const el of touch.querySelectorAll('.coachTarget'))el.classList.remove('coachTarget')
+}
+function drawCoach(){
+ const {course,index,step,error,last}=lesson,steps=course.steps,current=steps[step]
+ const panel=$('coach'),status=error?'retry':current?'active':'passed'
+ const key=index+'-'+step+'-'+status
+ if(panel.dataset.step!==key){
+  panel.dataset.step=key;panel.dataset.status=status
+  clearCoachTargets()
+  if(status==='active'&&mobile)for(const k of current.targets.split(' ')){
+   const control=k==='stick'?stick:$('zone-'+k)||touch.querySelector('[data-hit='+k+']')
+   control.classList.add('coachTarget')
+  }
+  txt('lessonTitle',(current?(step+1)+' / '+steps.length:'✓ 完成')+'　'+course.title)
+  $('nextLesson').hidden=!!current
+  txt('nextLesson',last?'完成':'下一课')
+ }
+ let hint=error||(current?(mobile?current.touchText:current.keyText):'出招成功')
+ if(!error&&current){
+  if(P.recall)hint=forms[P.recall.form].name+'装备接近中…'
+  else if(course.equip==='sword'&&step===2&&P.p.distanceTo(E.p)<=12)hint='停下，等木桩的起身保护结束'
+  else if(current.targets==='u'&&[...holds.values()].some(h=>swordCharge(h)>=1))hint='断界已满，现在松手！'
+  else if(['j','k'].includes(current.targets)&&chargeLevel(current.targets)===1)hint='蓄力已满，现在松手！'
+ }
+ txt('lessonHint',hint)
 }
 
 ;

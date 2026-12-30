@@ -126,7 +126,9 @@ html,body{overscroll-behavior:none;-webkit-touch-callout:none}
 #leave svg{color:#ffb9aa}
 #trainingTools button:active{background:#175b7a}
 #trainingTools.exitOnly{top:var(--top);z-index:3;--tool-h:clamp(32px,8vh,44px)}
-#trainingTools.exitOnly #settings{display:none}
+#trainingTools.exitOnly button:not(#leave){display:none}
+#trainingTools #lessons{color:var(--y);border-color:#fada65a8}
+#trainingTools #lessons svg{color:inherit}
 #hud.practice #loadout{top:calc(var(--toolbar-y) + var(--tool-h) + 5px)}
 #practicePanel{z-index:2}
 #practicePanel .sheet{width:min(90vw,390px);padding:clamp(10px,3vh,22px) 18px;max-height:97vh}
@@ -155,6 +157,47 @@ html,body{overscroll-behavior:none;-webkit-touch-callout:none}
 #hud.duel #callout.grip{top:14%;font-size:clamp(11px,1.72vw,21px);white-space:nowrap}
 #hud #callout.grip{top:15%;font-size:clamp(12px,1.8vw,22px);color:#fff3cd;background:#0a2033e8;letter-spacing:.02em;padding:.35em .8em .55em;clip-path:polygon(4% 0,100% 0,96% 100%,0 100%)}
 #callout.grip:after{content:'';position:absolute;bottom:0;left:0;width:var(--time);height:3px;background:#ffbc55}
+.options #difficulty{color:var(--c);border-color:#60f8ed88}
+@media(max-width:374px){.options .tool{padding-inline:5px;font-size:11px}}
+#lessonPanel{z-index:2}
+#lessonPanel .sheet{width:min(96vw,770px);max-height:96vh;padding:clamp(10px,3vh,24px) clamp(14px,2.1vw,28px)}
+#lessonPanel h2{font-size:clamp(18px,4.5vh,27px)}
+#lessonPanel #trainingTools{position:static;--tool-h:32px;margin-left:auto}
+#lessonPanel .row .tool{order:1}
+#lessonPanel .tool{height:32px;width:36px;padding:0}
+#lessonPanel p{margin:5px 0 0;line-height:1.35;font-size:clamp(11px,1.6vw,14px)}
+.courseList{display:grid;grid-template-columns:1fr 1fr;gap:2vw}
+.courseList h3{margin:clamp(6px,1.8vh,15px) 0 5px;font-size:clamp(13px,1.75vw,17px)}
+.course{width:100%;justify-content:flex-start;text-align:left;gap:.7em;padding:.5em .6em;margin-top:4px;font-size:clamp(12px,1.6vw,16px);border-left:3px solid #448baa;background:#284563b8}
+.course b{font:italic 900 1.15em Arial;color:#86bfdc}
+.course svg{margin-left:auto;color:#94cbe3}
+.course small{display:block;color:#c8daee;font-weight:500;line-height:1.4;margin-top:.18em}
+.course b.passed{color:var(--c)}
+.course:hover,.course:focus-visible,.course[aria-current=true]{border-color:var(--y);background:#285878}
+@media(max-width:520px){.courseList{grid-template-columns:1fr}}
+@media(max-height:400px){.course{padding:.36em .5em}.course small{font-size:11px}.courseList h3{margin-block:6px 2px}}
+#coach{position:absolute;left:50%;transform:translateX(-50%);bottom:var(--bt);display:flex;align-items:center;gap:6px;border-left:4px solid var(--c);background:linear-gradient(110deg,#07162af7,#112c46f5);padding:7px 9px;min-width:min(350px,45vw);font-size:clamp(13px,1.3vw,21px);box-shadow:0 4px 10px #05152e44}
+#coachText{flex:1;line-height:1.34}
+#coach small{display:block;color:var(--c);font-size:.85em}
+#coach strong{display:block;margin-top:.15em}
+#coach button{height:clamp(32px,8.8vh,44px);padding:0 .6em;background:#355476;border-radius:3px}
+#coach #nextLesson{background:var(--y);color:#0b213b}
+#coach button[hidden]{display:none}
+#coach[data-status=retry]{border-color:#ffaf69}
+#retryLesson span,#coach[data-status=retry] #retryLesson svg{display:none}
+#coach[data-status=retry] #retryLesson span{display:inline}
+#coach[data-status=retry] #retryLesson{color:#141f32;background:#ffcf8f}
+#coach[data-status=retry] strong{color:#ffd39e}
+#coach[data-status=passed] strong{color:var(--y)}
+#stick.coachTarget,#buttons .slot-key.coachTarget{outline:3px dashed var(--y);outline-offset:3px;box-shadow:0 0 13px 4px #ffc74985}
+.arc path.coachTarget:not(.focus){stroke:var(--y);stroke-width:9;stroke-dasharray:20 7}
+@media(max-width:960px){#hud.coaching #keys{display:none}#hud.coaching #meters{display:none}}
+body.mobile #hud.coaching #meters{display:none}
+body.mobile #coach{--left-pad:calc(max(4vw,env(safe-area-inset-left) + 10px) + 2.62 * var(--pad) + 12px);--right-pad:calc(max(3vw,env(safe-area-inset-right) + 10px) + 4.12 * var(--pad) + 12px);
+ left:var(--left-pad);right:var(--right-pad);transform:none;margin:auto;min-width:0;max-width:500px;font-size:clamp(12px,1.85vw,19px)}
+@media(max-height:410px){#coach{padding:5px 6px;gap:4px}#coach button{padding-inline:.45em}#coach small{font-size:11px}}
+@media(max-width:760px){#trainingTools button{padding:0 .52em}#trainingTools button svg{display:none}}
+@media(orientation:landscape) and (max-height:365px){.options{top:calc(var(--top) + 39px)}.options .tool{height:28px}}
 </style></head>
 <body><main id=ui><div class=shade>机体整备中…</div></main>
 <div id=touch><div id=stick><div id=nub></div></div><div id=buttons>

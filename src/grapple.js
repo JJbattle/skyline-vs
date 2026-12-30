@@ -76,7 +76,7 @@ function tickGrapple(dt){
  const g=grapple,{b,t}=g,cfg=rules.grapple
  g.left-=dt;g.elapsed+=dt
  // Count complete signed revolutions. Reversing direction cancels progress.
- if(controller(t)==='ai'&&g.elapsed>.34)g.arc+=dt*g.escapeRate*2*Math.PI
+ if(controller(t)==='ai'&&g.elapsed>(mediumAI()?.85:.34))g.arc+=dt*g.escapeRate*2*Math.PI
  while(Math.abs(g.arc)>=Math.PI*2-1e-6){
   g.arc-=Math.sign(g.arc)*2*Math.PI;g.turns++;g.left-=cfg.escape
   wave(center(t),cyan,3)
@@ -84,8 +84,9 @@ function tickGrapple(dt){
  if(g.left<=1e-8){releaseGrip(true);return}
  t.chainTime=rules.combo
  if(controller(b)==='ai'){
-  if(g.elapsed-g.chargeFrom>=cfg.charge-1e-8)submit(b,'c')
-  else if(g.elapsed>=g.next&&g.count<cfg.limit)submit(b,g.count===1&&b.pools.gun.n&&b.plan<.58?'j':'k')
+  const medium=mediumAI()
+  if(g.elapsed-g.chargeFrom>=cfg.charge+(medium?.65:0)-1e-8)submit(b,'c')
+  else if(g.elapsed>=g.next&&g.count<(medium?2:cfg.limit))submit(b,g.count===1&&b.pools.gun.n&&b.plan<.58?'j':'k')
  }
  for(const unit of [t,b]){
   const cmd=unit.pending.shift()

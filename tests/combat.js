@@ -139,7 +139,7 @@
   fresh();key('i');tick(50);key('step',1);tick(114)
   check(!P.outDisc&&!P.attack&&P.serial===1,'step cancel')
  })
- test('AI reacts to closing rounds, retains reserve and ignores misses',()=>{
+ test('hard AI reacts to closing rounds, retains reserve and ignores misses',()=>{
   const danger=(side,bp,plan)=>{
    fresh();P.p.set(0,0,10);E.p.set(0,0,-10)
    E.think=3;E.plan=plan;E.aiFire=1;E.energy=bp
@@ -147,12 +147,20 @@
    aiInput(E,P,.05,20);check(!E.pending.length,'instant read')
    aiInput(E,P,.05,20);return E.pending[0]
   }
-  check(!danger(7,60,.5),'off target')
-  check(danger(0,10,.4)?.k==='o','low BP guard')
-  E.pending.length=0;E.guardCD=1;E.evadeAt=0;E.alert=.1;aiInput(E,P,.01,20)
-  check(!E.pending.length,'BP reserve')
-  check(danger(0,60,.4)?.k==='step','lateral step')
-  check(danger(0,60,.8)?.k==='o','frontal guard')
+  const previous=aiDifficulty
+  try{
+   aiDifficulty='hard'
+   check(!danger(7,60,.5),'off target')
+   check(danger(0,10,.4)?.k==='o','low BP guard')
+   E.pending.length=0;E.guardCD=1;E.evadeAt=0;E.alert=.1;aiInput(E,P,.01,20)
+   check(!E.pending.length,'BP reserve')
+   check(danger(0,60,.4)?.k==='step','lateral step')
+   check(danger(0,60,.8)?.k==='o','frontal guard')
+   aiDifficulty='medium'
+   check(!danger(0,60,.8),'medium reacted at hard speed')
+   aiInput(E,P,.11,20)
+   check(E.pending[0]?.k==='o','medium failed to guard')
+  }finally{aiDifficulty=previous}
  })
  test('green start / locked controls',()=>{
   start(false);press('j');release('j')
